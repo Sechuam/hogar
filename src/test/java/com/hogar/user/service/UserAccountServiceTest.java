@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -173,7 +174,41 @@ class UserAccountServiceTest {
         assertThat(user.isEmailVerified()).isTrue();
         assertThat(user.getIdentities()).extracting(UserIdentity::getSubject).containsExactly("sub-3");
         assertThat(response).isEqualTo(new com.hogar.user.dto.UserResponse(
-                user.getId(), "nueva@gmail.com", "Nueva", false, List.of("GOOGLE")));
+                user.getId(), "nueva@gmail.com", "Nueva", true, false, List.of("GOOGLE")));
+    }
+
+    @Test
+    void resetPasswordSetsTheHashAndVerifiesTheEmail() {
+        User user = passwordUser("ana@example.com");
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        UUID ghost = UUID.randomUUID();
+        when(users.findById(ghost)).thenReturn(Optional.empty());
+
+        assertThat(service.resetPassword(user.getId(), "nueva-contraseña")).isTrue();
+        assertThat(service.resetPassword(ghost, "nueva-contraseña")).isFalse();
+
+        assertThat(user.isEmailVerified()).isTrue();
+        verify(passwordEncoder).encode("nueva-contraseña");
+        assertThat(user.getPasswordHash()).isEqualTo(DUMMY_HASH);
+    }
+
+    @Test
+    void markEmailVerifiedOnlyIfTheEmailStillMatches() {
+        User user = passwordUser("ana@example.com");
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+
+        assertThat(service.markEmailVerified(user.getId(), "otra@example.com")).isFalse();
+        assertThat(user.isEmailVerified()).isFalse();
+        assertThat(service.markEmailVerified(user.getId(), "ANA@example.com")).isTrue();
+        assertThat(user.isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void findByEmailNormalizes() {
+        User user = passwordUser("ana@example.com");
+        when(users.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
+
+        assertThat(service.findByEmail(" ANA@example.com ")).map(UserResponse::id).contains(user.getId());
     }
 
     @Test

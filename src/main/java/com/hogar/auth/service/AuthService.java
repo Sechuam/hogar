@@ -28,18 +28,22 @@ public class AuthService {
     private final GoogleIdTokenVerifier googleVerifier;
     private final AccessTokenIssuer accessTokens;
     private final RefreshTokenService refreshTokens;
+    private final AccountEmailService accountEmails;
 
     public AuthService(UserAccounts userAccounts, GoogleIdTokenVerifier googleVerifier,
-                       AccessTokenIssuer accessTokens, RefreshTokenService refreshTokens) {
+                       AccessTokenIssuer accessTokens, RefreshTokenService refreshTokens,
+                       AccountEmailService accountEmails) {
         this.userAccounts = userAccounts;
         this.googleVerifier = googleVerifier;
         this.accessTokens = accessTokens;
         this.refreshTokens = refreshTokens;
+        this.accountEmails = accountEmails;
     }
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         UserResponse user = userAccounts.registerWithPassword(request.email(), request.password(), request.displayName());
+        accountEmails.sendVerification(user);
         return startSession(user);
     }
 

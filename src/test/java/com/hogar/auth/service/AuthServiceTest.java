@@ -33,7 +33,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
-    private static final UserResponse ANA = new UserResponse(UUID.randomUUID(), "ana@example.com", "Ana", true, List.of());
+    private static final UserResponse ANA = new UserResponse(UUID.randomUUID(), "ana@example.com", "Ana", false, true, List.of());
 
     @Mock
     private UserAccounts userAccounts;
@@ -47,6 +47,9 @@ class AuthServiceTest {
     @Mock
     private RefreshTokenService refreshTokens;
 
+    @Mock
+    private AccountEmailService accountEmails;
+
     @InjectMocks
     private AuthService service;
 
@@ -58,6 +61,7 @@ class AuthServiceTest {
         AuthResponse response = service.register(new RegisterRequest("ana@example.com", "secreto-123", "Ana"));
 
         assertThat(response).isEqualTo(new AuthResponse("access", "Bearer", 900, "refresh", ANA));
+        verify(accountEmails).sendVerification(ANA);
     }
 
     @Test

@@ -7,6 +7,7 @@ import java.util.UUID;
 /**
  * Perfil del usuario autenticado.
  *
+ * @param emailVerified   si el email está verificado (enlace del email o proveedor externo)
  * @param hasPassword     si puede entrar con email + contraseña
  * @param linkedProviders proveedores externos vinculados (p. ej. {@code GOOGLE})
  */
@@ -18,6 +19,8 @@ public record UserResponse(
         String email,
         @Schema(description = "Nombre visible.", example = "Ana")
         String displayName,
+        @Schema(description = "Si el email está verificado (por el enlace enviado o por Google/Apple).", example = "true")
+        boolean emailVerified,
         @Schema(description = "Si puede entrar con email y contraseña (`false` = solo Google).", example = "true")
         boolean hasPassword,
         @Schema(description = "Proveedores externos vinculados.", allowableValues = {"GOOGLE"})

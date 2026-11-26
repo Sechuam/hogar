@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({GoogleProperties.class, RateLimitProperties.class})
+@EnableConfigurationProperties({GoogleProperties.class, RateLimitProperties.class, AccountEmailProperties.class})
 class AuthConfig {
 
     /**

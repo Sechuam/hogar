@@ -35,4 +35,22 @@ public interface UserAccounts {
 
     /** Perfil del usuario, si existe. */
     Optional<UserResponse> findProfile(UUID userId);
+
+    /** Perfil del usuario con ese email (sin distinguir mayúsculas), si existe. */
+    Optional<UserResponse> findByEmail(String email);
+
+    /**
+     * Fija una contraseña nueva tras demostrar la posesión del email (enlace de recuperación): también
+     * marca el email como verificado. Vale para cuentas que solo entraban con Google o Apple.
+     *
+     * @return {@code false} si el usuario ya no existe
+     */
+    boolean resetPassword(UUID userId, String rawPassword);
+
+    /**
+     * Marca el email como verificado si el usuario sigue teniendo {@code email}.
+     *
+     * @return {@code false} si el usuario no existe o su email ya es otro
+     */
+    boolean markEmailVerified(UUID userId, String email);
 }

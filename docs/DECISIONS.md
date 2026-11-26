@@ -507,3 +507,24 @@ o la entidad de otra feature, contra las reglas de ArchUnit); un campo desnormal
 **Consecuencias:** una consulta más por página o detalle de gasto. El campo se añade al final del record,
 así que los clientes que lo ignoran no se ven afectados.
 
+
+## D-071 · Emails de cuenta con enlace de un solo uso, enviados tras el commit — Aceptada (Fase 9)
+**Contexto:** para publicar la app hace falta recuperar la contraseña y conviene verificar el email.
+La API no enviaba ningún correo.
+**Decisión:** tabla `email_tokens` (propósito `PASSWORD_RESET` o `EMAIL_VERIFICATION`, solo el SHA-256 de
+un token de 256 bits, como los refresh tokens). Pedir un enlace invalida los pendientes del mismo tipo;
+canjearlo bloquea la fila (`FOR UPDATE`) para que dos canjes simultáneos no valgan los dos. El de
+contraseña dura 1 h, da el email por verificado (se ha demostrado su posesión) y revoca todas las
+sesiones; sirve también para poner contraseña a una cuenta de Google o Apple. El de verificación dura
+48 h y solo vale si el usuario sigue teniendo ese email. `POST /api/auth/password/forgot` responde 202
+exista o no la cuenta. Verificar el email **no** es obligatorio para usar la app (D-021 ya cubre el
+pre-secuestro de cuentas al vincular Google).
+El email se publica como evento y lo envía `EmailDispatcher` **después del commit** y en otro hilo
+(cola acotada): no sale un enlace que no se guardó y la latencia del SMTP no delata si un email tiene
+cuenta. Transporte SMTP genérico (`hogar.mail.smtp.*`, cualquier proveedor); sin SMTP se escribe en el
+log, y en producción `MAIL_REQUIRE_SMTP=true` impide arrancar así.
+**Alternativas:** JWT firmados como enlace (no se pueden invalidar al pedir otro ni marcar como usados
+sin guardar estado igualmente); SDK de un proveedor concreto (ata el código a él; SMTP lo ofrecen todos);
+outbox transaccional con reintentos (más robusto, pero el usuario puede pedir el email otra vez).
+**Consecuencias:** si el proceso cae justo tras el commit, ese email se pierde y hay que pedirlo de nuevo.
+Los tokens usados o caducados se quedan en la tabla (purga pendiente, igual que los refresh tokens).

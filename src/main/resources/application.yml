@@ -83,6 +83,21 @@ hogar:
       refill-period: 1m
       # Cupo por IP sumando todos los emails (enumeración / password spraying).
       ip-capacity: 30
+  mail:
+    # Remitente de los emails de cuenta (recuperar contraseña, verificar email).
+    from: ${MAIL_FROM:Hogar <no-reply@localhost>}
+    # true en producción: sin SMTP la aplicación no arranca (en dev los emails van al log).
+    require-smtp: ${MAIL_REQUIRE_SMTP:false}
+    smtp:
+      host: ${MAIL_HOST:}
+      port: ${MAIL_PORT:587}
+      username: ${MAIL_USERNAME:}
+      password: ${MAIL_PASSWORD:}
+  account-emails:
+    # URL pública del cliente: los enlaces de los emails apuntan a <public-url>/reset-password y /verify-email.
+    public-url: ${APP_PUBLIC_URL:http://localhost:5000}
+    password-reset-ttl: 1h
+    email-verification-ttl: 48h
   cors:
     # Orígenes de navegador permitidos, separados por comas (p. ej. el cliente web en desarrollo).
     # Vacío = sin CORS (D-069).

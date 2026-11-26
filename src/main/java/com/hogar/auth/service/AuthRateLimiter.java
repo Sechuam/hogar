@@ -10,6 +10,7 @@ import io.github.bucket4j.ConsumptionProbe;
 import io.github.bucket4j.TimeMeter;
 import java.time.Clock;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -63,6 +64,22 @@ public class AuthRateLimiter {
 
     public void checkGoogle(String remoteIp) {
         consume("google|" + remoteIp, props.capacity());
+    }
+
+    /** Pedir el email de recuperación: frena el envío masivo de correos a un mismo buzón. */
+    public void checkPasswordForgot(String remoteIp, String email) {
+        consume("forgot-ip|" + remoteIp, props.ipCapacity());
+        consume("forgot|" + normalize(email), props.capacity());
+    }
+
+    /** Canjear un enlace de email (contraseña o verificación). */
+    public void checkEmailTokenRedeem(String remoteIp) {
+        consume("email-token|" + remoteIp, props.ipCapacity());
+    }
+
+    /** Reenviar el email de verificación (usuario autenticado). */
+    public void checkVerificationResend(UUID userId) {
+        consume("verify-resend|" + userId, props.capacity());
     }
 
     private void consume(String key, int capacity) {

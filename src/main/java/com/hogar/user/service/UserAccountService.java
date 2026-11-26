@@ -112,6 +112,33 @@ class UserAccountService implements UserAccounts {
         return users.findById(userId).map(UserAccountService::toResponse);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UserResponse> findByEmail(String email) {
+        return users.findByEmail(User.normalizeEmail(email)).map(UserAccountService::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public boolean resetPassword(UUID userId, String rawPassword) {
+        Optional<User> found = users.findById(userId);
+        found.ifPresent(user -> {
+            Instant now = Instant.now(clock);
+            user.changePasswordHash(passwordEncoder.encode(rawPassword), now);
+            user.markEmailVerified(now);
+            log.info("Contraseña restablecida por email para el usuario {}", userId);
+        });
+        return found.isPresent();
+    }
+
+    @Override
+    @Transactional
+    public boolean markEmailVerified(UUID userId, String email) {
+        Optional<User> found = users.findById(userId).filter(user -> user.getEmail().equals(User.normalizeEmail(email)));
+        found.ifPresent(user -> user.markEmailVerified(Instant.now(clock)));
+        return found.isPresent();
+    }
+
     private static ConflictException emailAlreadyRegistered() {
         return new ConflictException(EMAIL_ALREADY_REGISTERED, "Ya existe una cuenta con ese email.");
     }
@@ -123,6 +150,7 @@ class UserAccountService implements UserAccounts {
                 .distinct()
                 .sorted()
                 .toList();
-        return new UserResponse(user.getId(), user.getEmail(), user.getDisplayName(), user.hasPassword(), providers);
+        return new UserResponse(user.getId(), user.getEmail(), user.getDisplayName(), user.isEmailVerified(),
+                user.hasPassword(), providers);
     }
 }

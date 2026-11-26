@@ -188,6 +188,37 @@ CI propio. Fuera de esta versión: login con Google, ingresos y facturas desde l
 
 ---
 
+## Fase 9 — Lanzamiento: API 🟡
+**Rama:** `fase-9-lanzamiento-api`
+
+Decisiones de producto (2026-11-26): lanzamiento **gratis** (PREMIUM a mano, pagos en una versión
+posterior), Android + iOS + web, login con email, Google y Apple, hosting tipo Railway/Fly.io.
+
+- [x] **Emails transaccionales**: `EmailSender` (SMTP en producción, log en dev), envío tras el commit
+      y en segundo plano.
+- [x] **Recuperar contraseña**: `POST /api/auth/password/forgot` (siempre 202, no revela cuentas) y
+      `POST /api/auth/password/reset` (token de un solo uso, 1 h; cierra todas las sesiones).
+- [x] **Verificar email**: correo al registrarse, reenvío autenticado y `POST /api/auth/email/verify`.
+- [ ] **Borrado de cuenta** (exigido por App Store y Google Play, y RGPD): `DELETE /api/users/me`.
+- [ ] **Login con Apple** (`POST /api/auth/apple`, ID token validado con las claves de Apple).
+      Obligatorio en iOS si se ofrece Google.
+- [ ] **Facturas en S3 compatible** (Cloudflare R2, Tigris, AWS…) por configuración; disco local en dev.
+- [ ] **Producción**: perfil `prod`, configuración de despliegue, despliegue desde GitHub Actions,
+      páginas públicas de privacidad y términos, copias de seguridad de la BD.
+
+## Fase 10 — Lanzamiento: app (repo `hogar-app`) ⬜
+- Login con Google y Apple; recuperar contraseña y verificar email (enlaces que abren la app).
+- Ingresos y facturas desde la app; borrado de cuenta en Ajustes.
+- Identificadores de app, iconos, pantalla de arranque, firma de release, manifiesto de privacidad de iOS.
+- Builds de release (AAB, IPA, web) desde CI.
+
+## Fase 11 — Publicación ⬜ (pasos que hace el dueño de las cuentas)
+- Cuentas: Google Play Console, Apple Developer, hosting, dominio, proveedor de email, Google Cloud (OAuth).
+- Fichas de tienda, capturas, clasificación de contenido, formulario de seguridad de datos / etiquetas de privacidad.
+- Pruebas cerradas (Google Play exige 12 testers durante 14 días en cuentas personales nuevas) y TestFlight.
+
+---
+
 ## Fuera de alcance (por ahora)
 Pagos reales (RevenueCat; hoy el plan se cambia a mano), notificaciones push, multi-moneda dentro de
 un hogar, S3 real, borrado de cuenta (RGPD).
