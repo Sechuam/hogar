@@ -119,6 +119,14 @@ class UserAccountService implements UserAccounts {
     }
 
     @Override
+    @Transactional
+    public Optional<UserResponse> changeDisplayName(UUID userId, String displayName) {
+        Optional<User> found = users.findById(userId).filter(user -> !user.isDeleted());
+        found.ifPresent(user -> user.changeDisplayName(displayName.strip(), Instant.now(clock)));
+        return found.map(UserAccountService::toResponse);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<UserResponse> findByEmail(String email) {
         return users.findByEmail(User.normalizeEmail(email)).map(UserAccountService::toResponse);

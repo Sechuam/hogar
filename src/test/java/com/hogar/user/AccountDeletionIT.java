@@ -163,6 +163,8 @@ class AccountDeletionIT extends FinanceApiSupport {
         delete(ana, TestUsers.PASSWORD);
 
         assertProblem(get("/api/users/me", ana), HttpStatus.UNAUTHORIZED, "unauthorized");
+        assertProblem(call(HttpMethod.PATCH, "/api/users/me", ana, Map.of("displayName", "Vuelvo")),
+                HttpStatus.UNAUTHORIZED, "unauthorized");
         assertProblem(call(HttpMethod.POST, "/api/households", ana, Map.of("name", "Otro")),
                 HttpStatus.UNAUTHORIZED, "unauthorized");
         assertProblem(call(HttpMethod.POST, "/api/invitations/" + code + "/accept", ana, null),

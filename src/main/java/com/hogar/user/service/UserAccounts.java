@@ -40,6 +40,9 @@ public interface UserAccounts {
     /** Perfil del usuario, si existe y no ha borrado su cuenta. */
     Optional<UserResponse> findProfile(UUID userId);
 
+    /** Cambia el nombre visible. Vacío si el usuario no existe o ha borrado su cuenta. */
+    Optional<UserResponse> changeDisplayName(UUID userId, String displayName);
+
     /** Perfil del usuario con ese email (sin distinguir mayúsculas), si existe. */
     Optional<UserResponse> findByEmail(String email);
 

@@ -216,6 +216,18 @@ class UserAccountServiceTest {
     }
 
     @Test
+    void changeDisplayNameTrimsAndIgnoresDeletedAccounts() {
+        User user = passwordUser("ana@example.com");
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+
+        assertThat(service.changeDisplayName(user.getId(), "  Ana García ")).map(UserResponse::displayName)
+                .contains("Ana García");
+        user.anonymize(NOW);
+        assertThat(service.changeDisplayName(user.getId(), "Otra")).isEmpty();
+        assertThat(user.getDisplayName()).isEqualTo(User.DELETED_DISPLAY_NAME);
+    }
+
+    @Test
     void findByEmailNormalizes() {
         User user = passwordUser("ana@example.com");
         when(users.findByEmail("ana@example.com")).thenReturn(Optional.of(user));

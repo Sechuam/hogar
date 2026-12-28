@@ -211,6 +211,8 @@ posterior), Android + iOS + web, login con email, Google y Apple, hosting tipo R
 ## Fase 10 — Lanzamiento: app (repo `hogar-app`) 🟡
 - [x] Recuperar contraseña y verificar email con los enlaces de los correos.
 - [x] Mi cuenta y borrado de cuenta; edición de gastos.
+- [x] Editar y borrar tareas, turnos, historial de pagos, gestión de miembros e invitaciones, cambiar nombres
+      (en la API, `PATCH /api/users/me`).
 - [x] Login con Google (Android, iOS, web) y Apple (iOS): programado; falta probarlo con los identificadores reales.
 - [ ] Nombre e identificadores definitivos, iconos, pantalla de arranque, firma de release, manifiesto de
       privacidad de iOS. Enlaces que abren la app (necesitan el dominio).

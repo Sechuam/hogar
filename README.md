@@ -307,7 +307,7 @@ cada `code` de error) en **Swagger UI**; los contratos de cada fase están en [`
 
 | Área | Endpoints principales | Contrato |
 |---|---|---|
-| Autenticación | `POST /api/auth/register` · `login` · `google` · `apple` · `refresh` · `logout`; `GET /api/users/me` | [Fase 1](docs/api/fase-1-contratos.md) |
+| Autenticación | `POST /api/auth/register` · `login` · `google` · `apple` · `refresh` · `logout`; `GET · PATCH /api/users/me` | [Fase 1](docs/api/fase-1-contratos.md) |
 | Hogares y miembros | `POST/GET /api/households`, `GET/PATCH /api/households/{id}`, `GET …/plan`, `GET …/members`, `PATCH/DELETE …/members/{userId}`, `POST …/leave` | [Fase 1](docs/api/fase-1-contratos.md) |
 | Invitaciones | `POST/GET …/invitations`, `GET/DELETE …/invitations/{invitationId}`, `POST /api/invitations/{code}/accept` | [Fase 1](docs/api/fase-1-contratos.md) |
 | Ingresos | `POST/GET …/incomes`, `GET/PUT/DELETE …/incomes/{incomeId}`, `GET …/incomes/summary?month=` | [Fase 2](docs/api/fase-2-contratos.md) |
