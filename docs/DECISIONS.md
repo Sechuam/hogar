@@ -552,3 +552,26 @@ proxies y clientes que descartan el cuerpo de un DELETE).
 **Consecuencias:** un access token ya emitido vive hasta 15 min más, pero no sirve: sin membresías todo da
 404, y crear un hogar o aceptar una invitación comprueba que la cuenta exista. Las descripciones de gastos
 y tareas y las facturas de hogares compartidos se conservan aunque su texto mencione a la persona.
+
+## D-073 · Iniciar sesión con Apple, y retirar el permiso al borrar la cuenta — Aceptada (Fase 9)
+**Contexto:** una app de iOS que ofrece Google debe ofrecer también una alternativa como la de Apple, y
+Apple pide revocar el acceso cuando el usuario borra su cuenta.
+**Decisión:** `POST /api/auth/apple` valida el ID token con las claves públicas de Apple (firma RS256, `iss`,
+`aud`, `exp`) y resuelve la cuenta igual que Google (D-021), con tres diferencias:
+- El `nonce` es obligatorio: el token lleva el SHA-256 del valor que envía el cliente, así que un ID token
+  robado no se puede reutilizar.
+- Apple puede no mandar el email al volver a entrar. Primero se busca el `sub` ya vinculado; el email
+  verificado solo hace falta para crear o vincular la cuenta (`apple-email-required`).
+- El nombre lo da el cliente (Apple solo se lo entrega la primera vez) y se usa únicamente al crear la
+  cuenta. Con "Ocultar mi correo" y sin nombre se usa "Usuario": la parte local de ese email es aleatoria.
+
+Al borrar la cuenta, el cliente manda un código de autorización recién obtenido. La API borra la cuenta y,
+ya confirmado el borrado, canjea el código y revoca el acceso. Si Apple falla se registra y la cuenta queda
+borrada igualmente: el derecho a borrarla no puede depender de un tercero.
+**Alternativas:** guardar el refresh token de Apple desde el primer login (un secreto más que cifrar y
+custodiar para usarlo una sola vez); revocar antes de borrar (si el borrado fallase, el usuario se quedaría
+con la cuenta y sin acceso).
+**Consecuencias:** sin `APPLE_TEAM_ID`, `APPLE_KEY_ID` y `APPLE_PRIVATE_KEY` el login funciona, pero no se
+revoca: en producción son necesarios. Si el cliente no manda el código, el usuario puede retirar el permiso
+en los ajustes de su cuenta de Apple. Para escribir a emails privados hay que registrar el dominio remitente
+en la cuenta de desarrollador.

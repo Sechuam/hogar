@@ -47,7 +47,7 @@ public class SecurityConfig {
 
     /** Endpoints de autenticación: públicos, protegidos por rate limiting en la feature auth. */
     static final String[] AUTH_PATHS = {
-            "/api/auth/register", "/api/auth/login", "/api/auth/google",
+            "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/apple",
             "/api/auth/refresh", "/api/auth/logout",
             "/api/auth/password/forgot", "/api/auth/password/reset", "/api/auth/email/verify"
     };

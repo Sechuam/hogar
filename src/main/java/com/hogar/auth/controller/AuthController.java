@@ -1,5 +1,6 @@
 package com.hogar.auth.controller;
 
+import com.hogar.auth.dto.AppleLoginRequest;
 import com.hogar.auth.dto.AuthResponse;
 import com.hogar.auth.dto.ForgotPasswordRequest;
 import com.hogar.auth.dto.GoogleLoginRequest;
@@ -106,6 +107,25 @@ class AuthController {
     AuthResponse google(@Valid @RequestBody GoogleLoginRequest request, HttpServletRequest http) {
         rateLimiter.checkGoogle(http.getRemoteAddr());
         return authService.google(request);
+    }
+
+    @Operation(summary = "Iniciar sesión con Apple",
+            description = "Valida el ID token de Apple (firma con sus claves públicas, emisor, audiencia, caducidad y "
+                    + "`nonce`). La cuenta se resuelve como en Google: por el `sub` ya vinculado, por un email "
+                    + "verificado igual al de una cuenta existente (D-021) o creando un usuario sin contraseña. "
+                    + "Admite \"Ocultar mi correo\". Rate limiting por IP.")
+    @ApiResponse(responseCode = "200", description = "Sesión abierta.")
+    @ApiResponse(responseCode = "401", description = "`invalid-apple-token`: el ID token no es válido, ha caducado, "
+            + "no es para esta aplicación o el `nonce` no coincide." + ApiDoc.NL
+            + "`apple-email-required`: cuenta nueva sin email verificado en el token.")
+    @ApiResponse(responseCode = "429", description = ApiDoc.RATE_LIMITED,
+            headers = @Header(name = RETRY_AFTER, description = RETRY_AFTER_DOC, schema = @Schema(type = "integer")))
+    @ApiResponse(responseCode = "503", description = "`apple-unavailable`: no se pudieron obtener las claves "
+            + "públicas de Apple; reintenta más tarde.")
+    @PostMapping("/apple")
+    AuthResponse apple(@Valid @RequestBody AppleLoginRequest request, HttpServletRequest http) {
+        rateLimiter.checkApple(http.getRemoteAddr());
+        return authService.apple(request);
     }
 
     @Operation(summary = "Renovar el access token",

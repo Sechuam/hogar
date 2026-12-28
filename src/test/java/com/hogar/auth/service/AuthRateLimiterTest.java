@@ -41,6 +41,15 @@ class AuthRateLimiterTest {
     }
 
     @Test
+    void appleIsLimitedPerIpAndApartFromGoogle() {
+        for (int i = 0; i < 5; i++) {
+            limiter.checkApple("10.0.0.3");
+        }
+        assertThatThrownBy(() -> limiter.checkApple("10.0.0.3")).isInstanceOf(TooManyRequestsException.class);
+        assertThatCode(() -> limiter.checkGoogle("10.0.0.3")).doesNotThrowAnyException();
+    }
+
+    @Test
     void accountEmailEndpointsHaveTheirOwnLimits() {
         for (int i = 0; i < 5; i++) {
             limiter.checkPasswordForgot("10.0.0." + i, "ana@example.com");

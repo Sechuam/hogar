@@ -77,6 +77,14 @@ hogar:
       # Client IDs de la app (Android/iOS/Web) aceptados como 'aud' del ID token de Google.
       client-ids: ${GOOGLE_CLIENT_IDS:}
       jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
+    apple:
+      # 'aud' aceptados: bundle ID de iOS y Services ID de web/Android. Vacío = login con Apple desactivado.
+      client-ids: ${APPLE_CLIENT_IDS:}
+      base-url: https://appleid.apple.com
+      # Clave de "Sign in with Apple" para retirar el permiso al borrar la cuenta (D-073).
+      team-id: ${APPLE_TEAM_ID:}
+      key-id: ${APPLE_KEY_ID:}
+      private-key: ${APPLE_PRIVATE_KEY:}
     rate-limit:
       # Intentos por clave (IP + email) en login/registro/google, recargados cada refill-period.
       capacity: 5

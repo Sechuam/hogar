@@ -66,6 +66,10 @@ public class AuthRateLimiter {
         consume("google|" + remoteIp, props.capacity());
     }
 
+    public void checkApple(String remoteIp) {
+        consume("apple|" + remoteIp, props.capacity());
+    }
+
     /** Pedir el email de recuperación: frena el envío masivo de correos a un mismo buzón. */
     public void checkPasswordForgot(String remoteIp, String email) {
         consume("forgot-ip|" + remoteIp, props.ipCapacity());

@@ -6,6 +6,8 @@ hogar:
       secret: dGVzdC1vbmx5LXNlY3JldC1ub3QtZm9yLXByb2R1Y3Rpb24tMDEyMzQ1Njc4OWFiY2Q=
     google:
       client-ids: test-client-id.apps.googleusercontent.com
+    apple:
+      client-ids: app.hogar.test
     rate-limit:
       capacity: 5
       refill-period: 1m

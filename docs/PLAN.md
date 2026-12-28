@@ -201,7 +201,7 @@ posterior), Android + iOS + web, login con email, Google y Apple, hosting tipo R
       `POST /api/auth/password/reset` (token de un solo uso, 1 h; cierra todas las sesiones).
 - [x] **Verificar email**: correo al registrarse, reenvío autenticado y `POST /api/auth/email/verify`.
 - [x] **Borrado de cuenta** (exigido por App Store y Google Play, y RGPD): `POST /api/users/me/deletion` (D-072).
-- [ ] **Login con Apple** (`POST /api/auth/apple`, ID token validado con las claves de Apple).
+- [x] **Login con Apple** (`POST /api/auth/apple`, ID token validado con las claves de Apple, D-073).
       Obligatorio en iOS si se ofrece Google.
 - [ ] **Facturas en S3 compatible** (Cloudflare R2, Tigris, AWS…) por configuración; disco local en dev.
 - [ ] **Producción**: perfil `prod`, configuración de despliegue, despliegue desde GitHub Actions,

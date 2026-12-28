@@ -21,8 +21,8 @@ public record UserResponse(
         String displayName,
         @Schema(description = "Si el email está verificado (por el enlace enviado o por Google/Apple).", example = "true")
         boolean emailVerified,
-        @Schema(description = "Si puede entrar con email y contraseña (`false` = solo Google).", example = "true")
+        @Schema(description = "Si puede entrar con email y contraseña (`false` = solo Google o Apple).", example = "true")
         boolean hasPassword,
-        @Schema(description = "Proveedores externos vinculados.", allowableValues = {"GOOGLE"})
+        @Schema(description = "Proveedores externos vinculados.", allowableValues = {"GOOGLE", "APPLE"})
         List<String> linkedProviders) {
 }

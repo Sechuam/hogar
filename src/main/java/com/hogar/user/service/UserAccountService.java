@@ -4,7 +4,7 @@ import com.hogar.shared.error.ConflictException;
 import com.hogar.user.domain.IdentityProvider;
 import com.hogar.user.domain.User;
 import com.hogar.user.domain.UserIdentity;
-import com.hogar.user.dto.GoogleSignIn;
+import com.hogar.user.dto.ExternalSignIn;
 import com.hogar.user.dto.UserResponse;
 import com.hogar.user.repository.UserIdentityRepository;
 import com.hogar.user.repository.UserRepository;
@@ -76,10 +76,10 @@ class UserAccountService implements UserAccounts {
 
     @Override
     @Transactional
-    public GoogleSignIn signInWithGoogle(String subject, String email, String displayName) {
-        Optional<UserIdentity> linked = identities.findByProviderAndSubject(IdentityProvider.GOOGLE, subject);
+    public ExternalSignIn signInWithProvider(IdentityProvider provider, String subject, String email, String displayName) {
+        Optional<UserIdentity> linked = identities.findByProviderAndSubject(provider, subject);
         if (linked.isPresent()) {
-            return new GoogleSignIn(toResponse(linked.get().getUser()), false);
+            return new ExternalSignIn(toResponse(linked.get().getUser()), false);
         }
         Instant now = Instant.now(clock);
         String normalized = User.normalizeEmail(email);
@@ -87,23 +87,29 @@ class UserAccountService implements UserAccounts {
         if (existing.isPresent()) {
             User user = existing.get();
             // Pre-secuestro de cuenta: alguien pudo registrarse con contraseña usando este email
-            // sin poseerlo. Si el email nunca se verificó, Google acredita ahora al dueño real y
+            // sin poseerlo. Si el email nunca se verificó, el proveedor acredita ahora al dueño real y
             // la contraseña previa deja de ser de confianza: se elimina (y el llamante revoca sesiones).
             boolean credentialsReset = !user.isEmailVerified() && user.hasPassword();
             if (credentialsReset) {
                 user.removePassword(now);
-                log.warn("Contraseña eliminada al vincular Google a la cuenta no verificada {}", user.getId());
+                log.warn("Contraseña eliminada al vincular {} a la cuenta no verificada {}", provider, user.getId());
             }
-            user.linkIdentity(IdentityProvider.GOOGLE, subject, normalized, now);
+            user.linkIdentity(provider, subject, normalized, now);
             user.markEmailVerified(now);
-            log.info("Identidad de Google vinculada a la cuenta existente {}", user.getId());
-            return new GoogleSignIn(toResponse(user), credentialsReset);
+            log.info("Identidad de {} vinculada a la cuenta existente {}", provider, user.getId());
+            return new ExternalSignIn(toResponse(user), credentialsReset);
         }
         User user = User.registerExternal(normalized, displayName, now);
-        user.linkIdentity(IdentityProvider.GOOGLE, subject, normalized, now);
+        user.linkIdentity(provider, subject, normalized, now);
         users.save(user);
-        log.info("Usuario registrado con Google: {}", user.getId());
-        return new GoogleSignIn(toResponse(user), false);
+        log.info("Usuario registrado con {}: {}", provider, user.getId());
+        return new ExternalSignIn(toResponse(user), false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UserResponse> findByIdentity(IdentityProvider provider, String subject) {
+        return identities.findByProviderAndSubject(provider, subject).map(identity -> toResponse(identity.getUser()));
     }
 
     @Override

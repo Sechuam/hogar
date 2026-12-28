@@ -12,7 +12,7 @@ import com.hogar.shared.error.ConflictException;
 import com.hogar.user.domain.IdentityProvider;
 import com.hogar.user.domain.User;
 import com.hogar.user.domain.UserIdentity;
-import com.hogar.user.dto.GoogleSignIn;
+import com.hogar.user.dto.ExternalSignIn;
 import com.hogar.user.dto.UserResponse;
 import com.hogar.user.repository.UserIdentityRepository;
 import com.hogar.user.repository.UserRepository;
@@ -133,7 +133,7 @@ class UserAccountServiceTest {
         UserIdentity identity = user.linkIdentity(IdentityProvider.GOOGLE, "sub-1", "antiguo@gmail.com", NOW);
         when(identities.findByProviderAndSubject(IdentityProvider.GOOGLE, "sub-1")).thenReturn(Optional.of(identity));
 
-        UserResponse response = service.signInWithGoogle("sub-1", "nuevo@gmail.com", "Ana").user();
+        UserResponse response = service.signInWithProvider(IdentityProvider.GOOGLE, "sub-1", "nuevo@gmail.com", "Ana").user();
 
         assertThat(response.id()).isEqualTo(user.getId());
         assertThat(response.linkedProviders()).containsExactly("GOOGLE");
@@ -148,7 +148,7 @@ class UserAccountServiceTest {
         when(identities.findByProviderAndSubject(IdentityProvider.GOOGLE, "sub-2")).thenReturn(Optional.empty());
         when(users.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
 
-        GoogleSignIn signIn = service.signInWithGoogle("sub-2", "Ana@Example.com", "Ana G");
+        ExternalSignIn signIn = service.signInWithProvider(IdentityProvider.GOOGLE, "sub-2", "Ana@Example.com", "Ana G");
         UserResponse response = signIn.user();
 
         assertThat(signIn.credentialsReset()).isTrue();
@@ -165,7 +165,7 @@ class UserAccountServiceTest {
         when(identities.findByProviderAndSubject(IdentityProvider.GOOGLE, "sub-3")).thenReturn(Optional.empty());
         when(users.findByEmail("nueva@gmail.com")).thenReturn(Optional.empty());
 
-        UserResponse response = service.signInWithGoogle("sub-3", "nueva@gmail.com", "Nueva").user();
+        UserResponse response = service.signInWithProvider(IdentityProvider.GOOGLE, "sub-3", "nueva@gmail.com", "Nueva").user();
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(users).save(saved.capture());
@@ -230,7 +230,7 @@ class UserAccountServiceTest {
         when(identities.findByProviderAndSubject(IdentityProvider.GOOGLE, "sub-4")).thenReturn(Optional.empty());
         when(users.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
 
-        GoogleSignIn signIn = service.signInWithGoogle("sub-4", "ana@example.com", "Ana");
+        ExternalSignIn signIn = service.signInWithProvider(IdentityProvider.GOOGLE, "sub-4", "ana@example.com", "Ana");
 
         assertThat(signIn.credentialsReset()).isFalse();
         assertThat(signIn.user().hasPassword()).isTrue();

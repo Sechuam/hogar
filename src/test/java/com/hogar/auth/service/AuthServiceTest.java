@@ -18,7 +18,8 @@ import com.hogar.auth.dto.RegisterRequest;
 import com.hogar.auth.service.GoogleIdTokenVerifier.GoogleIdentity;
 import com.hogar.shared.error.ConflictException;
 import com.hogar.shared.error.UnauthorizedException;
-import com.hogar.user.dto.GoogleSignIn;
+import com.hogar.user.domain.IdentityProvider;
+import com.hogar.user.dto.ExternalSignIn;
 import com.hogar.user.dto.UserResponse;
 import com.hogar.user.service.UserAccounts;
 import java.util.List;
@@ -40,6 +41,9 @@ class AuthServiceTest {
 
     @Mock
     private GoogleIdTokenVerifier googleVerifier;
+
+    @Mock
+    private AppleIdTokenVerifier appleVerifier;
 
     @Mock
     private AccessTokenIssuer accessTokens;
@@ -100,7 +104,8 @@ class AuthServiceTest {
     void googleWithVerifiedEmailSignsIn() {
         when(googleVerifier.verify("id-token"))
                 .thenReturn(new GoogleIdentity("sub-1", "ana@gmail.com", true, "Ana García"));
-        when(userAccounts.signInWithGoogle("sub-1", "ana@gmail.com", "Ana García")).thenReturn(new GoogleSignIn(ANA, false));
+        when(userAccounts.signInWithProvider(IdentityProvider.GOOGLE, "sub-1", "ana@gmail.com", "Ana García"))
+                .thenReturn(new ExternalSignIn(ANA, false));
         givenTokensFor(ANA.id());
 
         assertThat(service.google(new GoogleLoginRequest("id-token")).user()).isEqualTo(ANA);
@@ -111,7 +116,8 @@ class AuthServiceTest {
     void googleLinkThatResetsCredentialsRevokesEveryPreviousSession() {
         when(googleVerifier.verify("id-token"))
                 .thenReturn(new GoogleIdentity("sub-1", "ana@gmail.com", true, "Ana García"));
-        when(userAccounts.signInWithGoogle("sub-1", "ana@gmail.com", "Ana García")).thenReturn(new GoogleSignIn(ANA, true));
+        when(userAccounts.signInWithProvider(IdentityProvider.GOOGLE, "sub-1", "ana@gmail.com", "Ana García"))
+                .thenReturn(new ExternalSignIn(ANA, true));
         givenTokensFor(ANA.id());
 
         service.google(new GoogleLoginRequest("id-token"));

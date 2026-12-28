@@ -1,6 +1,7 @@
 package com.hogar.user.service;
 
-import com.hogar.user.dto.GoogleSignIn;
+import com.hogar.user.domain.IdentityProvider;
+import com.hogar.user.dto.ExternalSignIn;
 import com.hogar.user.dto.UserResponse;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,11 +28,14 @@ public interface UserAccounts {
     Optional<UserResponse> authenticate(String email, String rawPassword);
 
     /**
-     * Entrada con una identidad de Google <b>ya verificada</b> (firma, {@code aud}, {@code iss},
+     * Entrada con una identidad externa <b>ya verificada</b> (firma, {@code aud}, {@code iss},
      * {@code exp} y {@code email_verified}). Orden de resolución: por {@code subject} vinculado →
      * por email de una cuenta existente (se vincula) → alta nueva sin contraseña.
      */
-    GoogleSignIn signInWithGoogle(String subject, String email, String displayName);
+    ExternalSignIn signInWithProvider(IdentityProvider provider, String subject, String email, String displayName);
+
+    /** Usuario que ya tiene vinculada esa identidad externa, si hay alguno. */
+    Optional<UserResponse> findByIdentity(IdentityProvider provider, String subject);
 
     /** Perfil del usuario, si existe y no ha borrado su cuenta. */
     Optional<UserResponse> findProfile(UUID userId);

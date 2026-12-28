@@ -1,10 +1,10 @@
 package com.hogar.auth.controller;
 
 import com.hogar.auth.dto.DeleteAccountRequest;
+import com.hogar.auth.service.AccountClosureService;
 import com.hogar.auth.service.AuthRateLimiter;
 import com.hogar.shared.config.ApiDoc;
 import com.hogar.shared.security.CurrentUser;
-import com.hogar.user.service.AccountDeletion;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -25,12 +25,12 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = ApiDoc.TAG_USERS)
 class AccountDeletionController {
 
-    private final AccountDeletion accountDeletion;
+    private final AccountClosureService accounts;
     private final AuthRateLimiter rateLimiter;
     private final CurrentUser currentUser;
 
-    AccountDeletionController(AccountDeletion accountDeletion, AuthRateLimiter rateLimiter, CurrentUser currentUser) {
-        this.accountDeletion = accountDeletion;
+    AccountDeletionController(AccountClosureService accounts, AuthRateLimiter rateLimiter, CurrentUser currentUser) {
+        this.accounts = accounts;
         this.rateLimiter = rateLimiter;
         this.currentUser = currentUser;
     }
@@ -39,7 +39,9 @@ class AccountDeletionController {
             description = "Borra la cuenta sin vuelta atrás. Se eliminan el email, el nombre, las credenciales, las "
                     + "sesiones y los ingresos. Los hogares sin ningún otro miembro se borran enteros, con sus "
                     + "facturas. En los compartidos se conservan los gastos y liquidaciones, ya sin "
-                    + "datos que te identifiquen, y si eras el último OWNER el rol pasa al miembro más antiguo.")
+                    + "datos que te identifiquen, y si eras el último OWNER el rol pasa al miembro más antiguo. "
+                    + "Si la cuenta usa Apple, envía `apple` para retirar también el permiso en Apple; si eso falla, la "
+                    + "cuenta se borra igualmente.")
     @ApiResponse(responseCode = "204", description = "Cuenta borrada.")
     @ApiResponse(responseCode = "400", description = ApiDoc.VALIDATION_ERROR + ApiDoc.NL + ApiDoc.MALFORMED_BODY)
     @ApiResponse(responseCode = "401", description = ApiDoc.UNAUTHORIZED)
@@ -53,6 +55,6 @@ class AccountDeletionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@Valid @RequestBody DeleteAccountRequest request) {
         rateLimiter.checkAccountDeletion(currentUser.id());
-        accountDeletion.delete(currentUser.id(), request.password());
+        accounts.close(currentUser.id(), request);
     }
 }
