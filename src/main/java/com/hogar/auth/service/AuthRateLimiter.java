@@ -18,7 +18,8 @@ import org.springframework.stereotype.Service;
 /**
  * Rate limiting en memoria (Bucket4j) de los endpoints de autenticación, por clave:
  * IP remota + email normalizado en registro/login (y además un cupo mayor solo por IP, para que
- * rotar emails desde una misma IP no esquive el límite), solo IP en Google.
+ * rotar emails desde una misma IP no esquive el límite). Google y Apple solo tienen el cupo por IP: no hay
+ * contraseña que adivinar, y muchos usuarios de datos móviles comparten IP con su operador.
  *
  * <p>Los buckets viven en una caché Caffeine acotada ({@code maximumSize}) que expulsa los que
  * llevan un {@code refillPeriod} sin usarse: para entonces ya estarían llenos, así que olvidarlos
@@ -63,11 +64,11 @@ public class AuthRateLimiter {
     }
 
     public void checkGoogle(String remoteIp) {
-        consume("google|" + remoteIp, props.capacity());
+        consume("google|" + remoteIp, props.ipCapacity());
     }
 
     public void checkApple(String remoteIp) {
-        consume("apple|" + remoteIp, props.capacity());
+        consume("apple|" + remoteIp, props.ipCapacity());
     }
 
     /** Pedir el email de recuperación: frena el envío masivo de correos a un mismo buzón. */

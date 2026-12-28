@@ -129,5 +129,6 @@ Nomenclatura `V<n>__<descripcion>.sql`; una migración aplicada **nunca** se edi
 
 ## Documentos
 - `docs/PLAN.md` — plan por fases y estado.
+- `docs/DEPLOY.md` — despliegue en producción: variables, copias de seguridad y comprobaciones.
 - `docs/DECISIONS.md` — registro de decisiones (formato ADR corto: contexto, decisión, alternativas, consecuencias).
 - `README.md` — cómo arrancar y decisiones de diseño destacadas.

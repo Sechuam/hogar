@@ -42,7 +42,7 @@ class AuthRateLimiterTest {
 
     @Test
     void appleIsLimitedPerIpAndApartFromGoogle() {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 8; i++) {
             limiter.checkApple("10.0.0.3");
         }
         assertThatThrownBy(() -> limiter.checkApple("10.0.0.3")).isInstanceOf(TooManyRequestsException.class);
@@ -104,7 +104,7 @@ class AuthRateLimiterTest {
 
     @Test
     void googleIsLimitedByIpOnly() {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 8; i++) {
             limiter.checkGoogle("10.0.0.1");
         }
 

@@ -12,7 +12,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.util.UUID;
 
 /**
  * {@link StorageService} sobre un directorio local plano: cada clave es un fichero
@@ -89,21 +88,10 @@ public class LocalFileSystemStorage implements StorageService {
 
     /** Ruta del fichero de una clave; solo acepta UUID canónicos que resuelvan dentro de {@code baseDir}. */
     Path resolve(String key) {
-        if (key == null || !isCanonicalUuid(key)) {
-            throw new IllegalArgumentException("Storage key must be a canonical UUID");
-        }
-        Path path = baseDir.resolve(key).normalize();
+        Path path = baseDir.resolve(StorageKeys.require(key)).normalize();
         if (!baseDir.equals(path.getParent())) {
             throw new IllegalArgumentException("Storage key resolves outside the storage directory");
         }
         return path;
-    }
-
-    private static boolean isCanonicalUuid(String key) {
-        try {
-            return UUID.fromString(key).toString().equals(key);
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
     }
 }

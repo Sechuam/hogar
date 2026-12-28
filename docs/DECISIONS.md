@@ -575,3 +575,38 @@ con la cuenta y sin acceso).
 revoca: en producción son necesarios. Si el cliente no manda el código, el usuario puede retirar el permiso
 en los ajustes de su cuenta de Apple. Para escribir a emails privados hay que registrar el dominio remitente
 en la cuenta de desarrollador.
+
+## D-074 · Facturas en S3 o compatible, elegido por configuración — Aceptada (Fase 9)
+**Contexto:** en una plataforma de contenedores el disco es efímero o ata el servicio a una máquina.
+**Decisión:** `S3Storage`, segunda implementación de `StorageService` con el mismo contrato que el disco
+local; `hogar.storage.type` elige (`local` en desarrollo, `s3` en producción). Los objetos son privados y se
+descargan siempre a través de la API, que comprueba la membresía. El contenido pasa por un fichero temporal:
+S3 necesita el tamaño por adelantado, y así una subida que falla o supera el máximo no crea ningún objeto.
+SDK de AWS con el cliente HTTP del JDK (sin Netty ni Apache) y sin los checksums extra que algunos
+proveedores compatibles rechazan. Se prueba por HTTP contra un S3 emulado en Testcontainers.
+**Alternativas:** URLs prefirmadas (menos tráfico por la API, pero quien tenga el enlace descarga la factura
+sin ser miembro, aunque sea unos minutos); guardar en PostgreSQL (infla la BD y sus copias).
+
+## D-075 · La IP para el rate limiting la da una cabecera configurada — Aceptada (Fase 9)
+**Contexto:** detrás del proxy de la plataforma `getRemoteAddr` es la del proxy: todos los usuarios
+compartirían cupo y unos pocos fallos de login bloquearían a todos.
+**Decisión:** `CLIENT_IP_HEADER` nombra la cabecera de confianza (en Railway `X-Real-IP`). Vacía, se usa la IP
+de la conexión. Un valor que no sea una IP se ignora, sin resolver DNS. Las IPv6 cuentan por red /64: con la
+dirección completa bastaría cambiar de dirección dentro de la propia red. Google y Apple pasan al cupo más
+amplio por IP: no hay contraseña que adivinar, y muchos móviles comparten IP con su operador.
+**Alternativas:** confiar siempre en `X-Forwarded-For` (falsificable sin un proxy que lo sobrescriba); rangos
+de proxies de confianza (la plataforma no los publica); rate limiting en Redis (necesario con varias
+instancias; hoy hay una).
+**Consecuencias:** la cabecera correcta depende de la plataforma y puede cambiar: hay que comprobarla al
+desplegar (docs/DEPLOY.md).
+
+## D-076 · Perfil `prod` que no arranca a medias — Aceptada (Fase 9)
+**Contexto:** una variable olvidada no debería descubrirse cuando un usuario pide recuperar su contraseña.
+**Decisión:** `ProductionRequirements` comprueba las variables obligatorias antes de crear ningún bean y, si
+faltan, para el arranque diciendo cuáles; la plataforma mantiene entonces la versión anterior. (No basta con
+quitar el valor por defecto en el YAML: Spring Boot deja el texto `${VARIABLE}` tal cual.) Además: esquema y host
+reales tras el proxy TLS (cabeceras `Location` y HSTS) y Swagger sin publicar salvo que se pida. Un proceso
+diario purga los tokens caducados hace más de un día; los revocados se guardan hasta caducar, porque sirven
+para detectar su reutilización. El despliegue lo hace la plataforma desde `main`, tras la CI en verde: el
+repositorio no necesita credenciales de producción.
+**Alternativas:** desplegar desde GitHub Actions (obliga a guardar un token de despliegue en GitHub).

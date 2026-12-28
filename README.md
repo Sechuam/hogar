@@ -8,7 +8,7 @@ liquidaciones ("quién debe a quién"). **La app no mueve dinero real**: solo re
 
 **Estado:** fases 0–8 terminadas (setup, auth, finanzas, tareas, facturas, balances, pulido, plan
 freemium y cliente). `./mvnw verify` en verde con **687 tests unitarios + 726 de integración** contra
-PostgreSQL real. Plan y resultado de cada fase en [`docs/PLAN.md`](docs/PLAN.md); 69 decisiones
+PostgreSQL real. Plan y resultado de cada fase en [`docs/PLAN.md`](docs/PLAN.md); 76 decisiones
 registradas en [`docs/DECISIONS.md`](docs/DECISIONS.md). Cliente Flutter (Android, iOS y web) en
 [Sechuam/hogar-app](https://github.com/Sechuam/hogar-app).
 
@@ -466,7 +466,6 @@ Siguientes pasos:
 
 - **Pagos** con RevenueCat o Stripe que cambien el `plan` (las cuotas FREE ya existen).
 - **Zona horaria por hogar** para tareas y vencimientos.
-- **S3** como `StorageService` (la interfaz ya existe) con subida directa y enlace posterior.
 - **Borrado de cuenta (RGPD)**: anonimizar al usuario conservando el histórico de gastos del hogar.
 - Verificación de email y migración a Spring Boot 4.
 

@@ -46,8 +46,6 @@ class AppleAuthIT extends AbstractIntegrationTest {
         registry.add("hogar.security.apple.team-id", () -> FakeApple.TEAM_ID);
         registry.add("hogar.security.apple.key-id", () -> FakeApple.KEY_ID);
         registry.add("hogar.security.apple.private-key", APPLE::privateKeyPem);
-        // El límite de Apple es por IP y aquí todo sale de 127.0.0.1.
-        registry.add("hogar.security.rate-limit.capacity", () -> 1000);
     }
 
     @Test

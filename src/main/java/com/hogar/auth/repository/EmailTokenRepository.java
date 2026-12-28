@@ -27,4 +27,9 @@ public interface EmailTokenRepository extends JpaRepository<EmailToken, UUID> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from EmailToken t where t.userId = :userId")
     int deleteAllByUserId(UUID userId);
+
+    /** Purga de enlaces caducados antes de {@code limit}: ya no los acepta nadie. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from EmailToken t where t.expiresAt < :limit")
+    int deleteExpiredBefore(Instant limit);
 }

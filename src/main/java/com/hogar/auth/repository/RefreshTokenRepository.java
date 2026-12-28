@@ -42,4 +42,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from RefreshToken t where t.userId = :userId")
     int deleteAllByUserId(UUID userId);
+
+    /** Purga de refresh tokens caducados antes de {@code limit}: ya no los acepta nadie. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from RefreshToken t where t.expiresAt < :limit")
+    int deleteExpiredBefore(Instant limit);
 }

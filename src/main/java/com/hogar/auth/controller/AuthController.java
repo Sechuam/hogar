@@ -13,6 +13,7 @@ import com.hogar.auth.service.AccountEmailService;
 import com.hogar.auth.service.AuthRateLimiter;
 import com.hogar.auth.service.AuthService;
 import com.hogar.shared.config.ApiDoc;
+import com.hogar.shared.web.ClientIp;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -31,8 +32,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoints públicos de autenticación. El rate limiting usa la IP de la conexión
- * ({@code getRemoteAddr}), nunca {@code X-Forwarded-For}, que el cliente puede falsificar.
+ * Endpoints públicos de autenticación. El rate limiting usa la IP que da
+ * {@link ClientIp}: la de la conexión, o la que informe el proxy de la plataforma si está configurado.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -52,11 +53,14 @@ class AuthController {
     private final AuthService authService;
     private final AccountEmailService accountEmails;
     private final AuthRateLimiter rateLimiter;
+    private final ClientIp clientIp;
 
-    AuthController(AuthService authService, AccountEmailService accountEmails, AuthRateLimiter rateLimiter) {
+    AuthController(AuthService authService, AccountEmailService accountEmails, AuthRateLimiter rateLimiter,
+                   ClientIp clientIp) {
         this.authService = authService;
         this.accountEmails = accountEmails;
         this.rateLimiter = rateLimiter;
+        this.clientIp = clientIp;
     }
 
     @Operation(summary = "Registrar una cuenta con email y contraseña",
@@ -72,7 +76,7 @@ class AuthController {
             headers = @Header(name = RETRY_AFTER, description = RETRY_AFTER_DOC, schema = @Schema(type = "integer")))
     @PostMapping("/register")
     ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
-        rateLimiter.checkRegister(http.getRemoteAddr(), request.email());
+        rateLimiter.checkRegister(clientIp.of(http), request.email());
         return ResponseEntity.created(ME).body(authService.register(request));
     }
 
@@ -85,7 +89,7 @@ class AuthController {
             headers = @Header(name = RETRY_AFTER, description = RETRY_AFTER_DOC, schema = @Schema(type = "integer")))
     @PostMapping("/login")
     AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        rateLimiter.checkLogin(http.getRemoteAddr(), request.email());
+        rateLimiter.checkLogin(clientIp.of(http), request.email());
         return authService.login(request);
     }
 
@@ -105,7 +109,7 @@ class AuthController {
             + "públicas de Google; reintenta más tarde.")
     @PostMapping("/google")
     AuthResponse google(@Valid @RequestBody GoogleLoginRequest request, HttpServletRequest http) {
-        rateLimiter.checkGoogle(http.getRemoteAddr());
+        rateLimiter.checkGoogle(clientIp.of(http));
         return authService.google(request);
     }
 
@@ -124,7 +128,7 @@ class AuthController {
             + "públicas de Apple; reintenta más tarde.")
     @PostMapping("/apple")
     AuthResponse apple(@Valid @RequestBody AppleLoginRequest request, HttpServletRequest http) {
-        rateLimiter.checkApple(http.getRemoteAddr());
+        rateLimiter.checkApple(clientIp.of(http));
         return authService.apple(request);
     }
 
@@ -150,7 +154,7 @@ class AuthController {
     @PostMapping("/password/forgot")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest http) {
-        rateLimiter.checkPasswordForgot(http.getRemoteAddr(), request.email());
+        rateLimiter.checkPasswordForgot(clientIp.of(http), request.email());
         accountEmails.requestPasswordReset(request.email());
     }
 
@@ -165,7 +169,7 @@ class AuthController {
     @PostMapping("/password/reset")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void resetPassword(@Valid @RequestBody ResetPasswordRequest request, HttpServletRequest http) {
-        rateLimiter.checkEmailTokenRedeem(http.getRemoteAddr());
+        rateLimiter.checkEmailTokenRedeem(clientIp.of(http));
         accountEmails.resetPassword(request.token(), request.newPassword());
     }
 
@@ -180,7 +184,7 @@ class AuthController {
     @PostMapping("/email/verify")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void verifyEmail(@Valid @RequestBody VerifyEmailRequest request, HttpServletRequest http) {
-        rateLimiter.checkEmailTokenRedeem(http.getRemoteAddr());
+        rateLimiter.checkEmailTokenRedeem(clientIp.of(http));
         accountEmails.verifyEmail(request.token());
     }
 

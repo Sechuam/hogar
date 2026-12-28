@@ -24,6 +24,7 @@
         <jacoco.version>0.8.14</jacoco.version>
         <bucket4j.version>8.20.0</bucket4j.version>
         <jacoco.minimum.line>0.80</jacoco.minimum.line>
+        <awssdk.version>2.31.78</awssdk.version>
     </properties>
 
     <dependencies>
@@ -46,6 +47,28 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
+        <!-- Facturas en S3 o compatible. Cliente HTTP del JDK: sin Netty ni Apache -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>${awssdk.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+            <version>${awssdk.version}</version>
         </dependency>
 
         <!-- Persistencia -->

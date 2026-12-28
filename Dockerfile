@@ -5,9 +5,9 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
+RUN ./mvnw -B -q dependency:go-offline
 COPY src src
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests \
+RUN ./mvnw -B -q package -DskipTests \
     && java -Djarmode=tools -jar target/hogar-api-*.jar extract --layers --launcher --destination extracted
 
 # --- Runtime ---

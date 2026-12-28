@@ -1,0 +1,36 @@
+# Producción (SPRING_PROFILES_ACTIVE=prod). Lo que no tiene valor por defecto es obligatorio:
+# ProductionRequirements impide arrancar si falta. Ver docs/DEPLOY.md.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+
+server:
+  # PORT lo asignan plataformas como Railway.
+  port: ${PORT:${SERVER_PORT:8080}}
+  # Detrás de un proxy TLS: esquema y host reales en las cabeceras Location, y HSTS activo.
+  forward-headers-strategy: framework
+
+hogar:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+    client-ip:
+      header: ${CLIENT_IP_HEADER}
+  mail:
+    from: ${MAIL_FROM}
+    require-smtp: true
+  account-emails:
+    public-url: ${APP_PUBLIC_URL}
+  storage:
+    type: ${STORAGE_TYPE:s3}
+
+# La documentación interactiva no se publica salvo que se pida.
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}

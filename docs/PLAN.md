@@ -203,9 +203,10 @@ posterior), Android + iOS + web, login con email, Google y Apple, hosting tipo R
 - [x] **Borrado de cuenta** (exigido por App Store y Google Play, y RGPD): `POST /api/users/me/deletion` (D-072).
 - [x] **Login con Apple** (`POST /api/auth/apple`, ID token validado con las claves de Apple, D-073).
       Obligatorio en iOS si se ofrece Google.
-- [ ] **Facturas en S3 compatible** (Cloudflare R2, Tigris, AWS…) por configuración; disco local en dev.
-- [ ] **Producción**: perfil `prod`, configuración de despliegue, despliegue desde GitHub Actions,
-      páginas públicas de privacidad y términos, copias de seguridad de la BD.
+- [x] **Facturas en S3 compatible** (Railway, Cloudflare R2, AWS…) por configuración; disco local en dev (D-074).
+- [x] **Producción**: perfil `prod`, IP real tras el proxy, purga de tokens caducados y guía de despliegue
+      y copias de seguridad (D-075, D-076, `docs/DEPLOY.md`).
+- [ ] **Páginas públicas** de privacidad, términos y borrado de cuenta (necesitan nombre, dominio y contacto).
 
 ## Fase 10 — Lanzamiento: app (repo `hogar-app`) ⬜
 - Login con Google y Apple; recuperar contraseña y verificar email (enlaces que abren la app).

@@ -25,10 +25,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 /**
  * Login con Google con el verificador simulado (la verificación real de firma/iss/aud/exp se
  * prueba en {@code NimbusGoogleIdTokenVerifierTest}).
- *
- * <p>Ojo: el rate limit de Google es solo por IP y aquí todas las peticiones salen de 127.0.0.1;
- * esta clase tiene su propio contexto (por el {@code @MockitoBean}) y no debe superar
- * {@code capacity} (5) llamadas a {@code /api/auth/google} en total.
  */
 class GoogleAuthIT extends AbstractIntegrationTest {
 
