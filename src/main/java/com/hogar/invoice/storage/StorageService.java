@@ -4,8 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Almacén de ficheros binarios direccionado por clave opaca. La implementación actual es disco
- * local ({@code LocalFileSystemStorage}); una de S3 cumpliría el mismo contrato.
+ * Almacén de ficheros binarios direccionado por clave opaca. Dos implementaciones con el
+ * mismo contrato: disco local ({@link LocalFileSystemStorage}) y S3 o compatible ({@link S3Storage}).
  * Las claves las genera la aplicación (UUID): nunca derivan del nombre que envía el cliente.
  */
 public interface StorageService {

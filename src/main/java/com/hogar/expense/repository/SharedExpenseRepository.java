@@ -1,5 +1,6 @@
 package com.hogar.expense.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.hogar.expense.domain.ExpenseCategory;
 import com.hogar.expense.domain.SharedExpense;
 import jakarta.persistence.LockModeType;
@@ -85,4 +86,9 @@ public interface SharedExpenseRepository
                 : Pageable.unpaged(SEARCH_ORDER);
         return findAll(spec, ordered);
     }
+
+    /** Borra los gastos del hogar; sus partes caen por {@code ON DELETE CASCADE}. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "delete from shared_expenses where household_id = :householdId", nativeQuery = true)
+    int deleteAllByHouseholdId(UUID householdId);
 }

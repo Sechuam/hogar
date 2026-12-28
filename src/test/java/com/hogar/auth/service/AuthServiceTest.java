@@ -18,7 +18,8 @@ import com.hogar.auth.dto.RegisterRequest;
 import com.hogar.auth.service.GoogleIdTokenVerifier.GoogleIdentity;
 import com.hogar.shared.error.ConflictException;
 import com.hogar.shared.error.UnauthorizedException;
-import com.hogar.user.dto.GoogleSignIn;
+import com.hogar.user.domain.IdentityProvider;
+import com.hogar.user.dto.ExternalSignIn;
 import com.hogar.user.dto.UserResponse;
 import com.hogar.user.service.UserAccounts;
 import java.util.List;
@@ -33,7 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
-    private static final UserResponse ANA = new UserResponse(UUID.randomUUID(), "ana@example.com", "Ana", true, List.of());
+    private static final UserResponse ANA = new UserResponse(UUID.randomUUID(), "ana@example.com", "Ana", false, true, List.of());
 
     @Mock
     private UserAccounts userAccounts;
@@ -42,10 +43,16 @@ class AuthServiceTest {
     private GoogleIdTokenVerifier googleVerifier;
 
     @Mock
+    private AppleIdTokenVerifier appleVerifier;
+
+    @Mock
     private AccessTokenIssuer accessTokens;
 
     @Mock
     private RefreshTokenService refreshTokens;
+
+    @Mock
+    private AccountEmailService accountEmails;
 
     @InjectMocks
     private AuthService service;
@@ -58,6 +65,7 @@ class AuthServiceTest {
         AuthResponse response = service.register(new RegisterRequest("ana@example.com", "secreto-123", "Ana"));
 
         assertThat(response).isEqualTo(new AuthResponse("access", "Bearer", 900, "refresh", ANA));
+        verify(accountEmails).sendVerification(ANA);
     }
 
     @Test
@@ -96,7 +104,8 @@ class AuthServiceTest {
     void googleWithVerifiedEmailSignsIn() {
         when(googleVerifier.verify("id-token"))
                 .thenReturn(new GoogleIdentity("sub-1", "ana@gmail.com", true, "Ana García"));
-        when(userAccounts.signInWithGoogle("sub-1", "ana@gmail.com", "Ana García")).thenReturn(new GoogleSignIn(ANA, false));
+        when(userAccounts.signInWithProvider(IdentityProvider.GOOGLE, "sub-1", "ana@gmail.com", "Ana García"))
+                .thenReturn(new ExternalSignIn(ANA, false));
         givenTokensFor(ANA.id());
 
         assertThat(service.google(new GoogleLoginRequest("id-token")).user()).isEqualTo(ANA);
@@ -107,7 +116,8 @@ class AuthServiceTest {
     void googleLinkThatResetsCredentialsRevokesEveryPreviousSession() {
         when(googleVerifier.verify("id-token"))
                 .thenReturn(new GoogleIdentity("sub-1", "ana@gmail.com", true, "Ana García"));
-        when(userAccounts.signInWithGoogle("sub-1", "ana@gmail.com", "Ana García")).thenReturn(new GoogleSignIn(ANA, true));
+        when(userAccounts.signInWithProvider(IdentityProvider.GOOGLE, "sub-1", "ana@gmail.com", "Ana García"))
+                .thenReturn(new ExternalSignIn(ANA, true));
         givenTokensFor(ANA.id());
 
         service.google(new GoogleLoginRequest("id-token"));

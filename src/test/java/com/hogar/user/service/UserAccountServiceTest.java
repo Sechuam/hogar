@@ -12,7 +12,7 @@ import com.hogar.shared.error.ConflictException;
 import com.hogar.user.domain.IdentityProvider;
 import com.hogar.user.domain.User;
 import com.hogar.user.domain.UserIdentity;
-import com.hogar.user.dto.GoogleSignIn;
+import com.hogar.user.dto.ExternalSignIn;
 import com.hogar.user.dto.UserResponse;
 import com.hogar.user.repository.UserIdentityRepository;
 import com.hogar.user.repository.UserRepository;
@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -132,7 +133,7 @@ class UserAccountServiceTest {
         UserIdentity identity = user.linkIdentity(IdentityProvider.GOOGLE, "sub-1", "antiguo@gmail.com", NOW);
         when(identities.findByProviderAndSubject(IdentityProvider.GOOGLE, "sub-1")).thenReturn(Optional.of(identity));
 
-        UserResponse response = service.signInWithGoogle("sub-1", "nuevo@gmail.com", "Ana").user();
+        UserResponse response = service.signInWithProvider(IdentityProvider.GOOGLE, "sub-1", "nuevo@gmail.com", "Ana").user();
 
         assertThat(response.id()).isEqualTo(user.getId());
         assertThat(response.linkedProviders()).containsExactly("GOOGLE");
@@ -147,7 +148,7 @@ class UserAccountServiceTest {
         when(identities.findByProviderAndSubject(IdentityProvider.GOOGLE, "sub-2")).thenReturn(Optional.empty());
         when(users.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
 
-        GoogleSignIn signIn = service.signInWithGoogle("sub-2", "Ana@Example.com", "Ana G");
+        ExternalSignIn signIn = service.signInWithProvider(IdentityProvider.GOOGLE, "sub-2", "Ana@Example.com", "Ana G");
         UserResponse response = signIn.user();
 
         assertThat(signIn.credentialsReset()).isTrue();
@@ -164,7 +165,7 @@ class UserAccountServiceTest {
         when(identities.findByProviderAndSubject(IdentityProvider.GOOGLE, "sub-3")).thenReturn(Optional.empty());
         when(users.findByEmail("nueva@gmail.com")).thenReturn(Optional.empty());
 
-        UserResponse response = service.signInWithGoogle("sub-3", "nueva@gmail.com", "Nueva").user();
+        UserResponse response = service.signInWithProvider(IdentityProvider.GOOGLE, "sub-3", "nueva@gmail.com", "Nueva").user();
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(users).save(saved.capture());
@@ -173,7 +174,65 @@ class UserAccountServiceTest {
         assertThat(user.isEmailVerified()).isTrue();
         assertThat(user.getIdentities()).extracting(UserIdentity::getSubject).containsExactly("sub-3");
         assertThat(response).isEqualTo(new com.hogar.user.dto.UserResponse(
-                user.getId(), "nueva@gmail.com", "Nueva", false, List.of("GOOGLE")));
+                user.getId(), "nueva@gmail.com", "Nueva", true, false, List.of("GOOGLE")));
+    }
+
+    @Test
+    void resetPasswordSetsTheHashAndVerifiesTheEmail() {
+        User user = passwordUser("ana@example.com");
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        UUID ghost = UUID.randomUUID();
+        when(users.findById(ghost)).thenReturn(Optional.empty());
+
+        assertThat(service.resetPassword(user.getId(), "nueva-contraseña")).isTrue();
+        assertThat(service.resetPassword(ghost, "nueva-contraseña")).isFalse();
+
+        assertThat(user.isEmailVerified()).isTrue();
+        verify(passwordEncoder).encode("nueva-contraseña");
+        assertThat(user.getPasswordHash()).isEqualTo(DUMMY_HASH);
+    }
+
+    @Test
+    void markEmailVerifiedOnlyIfTheEmailStillMatches() {
+        User user = passwordUser("ana@example.com");
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+
+        assertThat(service.markEmailVerified(user.getId(), "otra@example.com")).isFalse();
+        assertThat(user.isEmailVerified()).isFalse();
+        assertThat(service.markEmailVerified(user.getId(), "ANA@example.com")).isTrue();
+        assertThat(user.isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void deletedAccountsHaveNoProfileNorCredentials() {
+        User user = passwordUser("ana@example.com");
+        user.anonymize(NOW);
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+
+        assertThat(service.findProfile(user.getId())).isEmpty();
+        assertThat(service.resetPassword(user.getId(), "nueva-contraseña")).isFalse();
+        assertThat(service.markEmailVerified(user.getId(), user.getEmail())).isFalse();
+        assertThat(user.hasPassword()).isFalse();
+    }
+
+    @Test
+    void changeDisplayNameTrimsAndIgnoresDeletedAccounts() {
+        User user = passwordUser("ana@example.com");
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+
+        assertThat(service.changeDisplayName(user.getId(), "  Ana García ")).map(UserResponse::displayName)
+                .contains("Ana García");
+        user.anonymize(NOW);
+        assertThat(service.changeDisplayName(user.getId(), "Otra")).isEmpty();
+        assertThat(user.getDisplayName()).isEqualTo(User.DELETED_DISPLAY_NAME);
+    }
+
+    @Test
+    void findByEmailNormalizes() {
+        User user = passwordUser("ana@example.com");
+        when(users.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
+
+        assertThat(service.findByEmail(" ANA@example.com ")).map(UserResponse::id).contains(user.getId());
     }
 
     @Test
@@ -183,7 +242,7 @@ class UserAccountServiceTest {
         when(identities.findByProviderAndSubject(IdentityProvider.GOOGLE, "sub-4")).thenReturn(Optional.empty());
         when(users.findByEmail("ana@example.com")).thenReturn(Optional.of(user));
 
-        GoogleSignIn signIn = service.signInWithGoogle("sub-4", "ana@example.com", "Ana");
+        ExternalSignIn signIn = service.signInWithProvider(IdentityProvider.GOOGLE, "sub-4", "ana@example.com", "Ana");
 
         assertThat(signIn.credentialsReset()).isFalse();
         assertThat(signIn.user().hasPassword()).isTrue();

@@ -4,7 +4,7 @@ import com.hogar.shared.error.ConflictException;
 import com.hogar.user.domain.IdentityProvider;
 import com.hogar.user.domain.User;
 import com.hogar.user.domain.UserIdentity;
-import com.hogar.user.dto.GoogleSignIn;
+import com.hogar.user.dto.ExternalSignIn;
 import com.hogar.user.dto.UserResponse;
 import com.hogar.user.repository.UserIdentityRepository;
 import com.hogar.user.repository.UserRepository;
@@ -76,10 +76,10 @@ class UserAccountService implements UserAccounts {
 
     @Override
     @Transactional
-    public GoogleSignIn signInWithGoogle(String subject, String email, String displayName) {
-        Optional<UserIdentity> linked = identities.findByProviderAndSubject(IdentityProvider.GOOGLE, subject);
+    public ExternalSignIn signInWithProvider(IdentityProvider provider, String subject, String email, String displayName) {
+        Optional<UserIdentity> linked = identities.findByProviderAndSubject(provider, subject);
         if (linked.isPresent()) {
-            return new GoogleSignIn(toResponse(linked.get().getUser()), false);
+            return new ExternalSignIn(toResponse(linked.get().getUser()), false);
         }
         Instant now = Instant.now(clock);
         String normalized = User.normalizeEmail(email);
@@ -87,29 +87,71 @@ class UserAccountService implements UserAccounts {
         if (existing.isPresent()) {
             User user = existing.get();
             // Pre-secuestro de cuenta: alguien pudo registrarse con contraseña usando este email
-            // sin poseerlo. Si el email nunca se verificó, Google acredita ahora al dueño real y
+            // sin poseerlo. Si el email nunca se verificó, el proveedor acredita ahora al dueño real y
             // la contraseña previa deja de ser de confianza: se elimina (y el llamante revoca sesiones).
             boolean credentialsReset = !user.isEmailVerified() && user.hasPassword();
             if (credentialsReset) {
                 user.removePassword(now);
-                log.warn("Contraseña eliminada al vincular Google a la cuenta no verificada {}", user.getId());
+                log.warn("Contraseña eliminada al vincular {} a la cuenta no verificada {}", provider, user.getId());
             }
-            user.linkIdentity(IdentityProvider.GOOGLE, subject, normalized, now);
+            user.linkIdentity(provider, subject, normalized, now);
             user.markEmailVerified(now);
-            log.info("Identidad de Google vinculada a la cuenta existente {}", user.getId());
-            return new GoogleSignIn(toResponse(user), credentialsReset);
+            log.info("Identidad de {} vinculada a la cuenta existente {}", provider, user.getId());
+            return new ExternalSignIn(toResponse(user), credentialsReset);
         }
         User user = User.registerExternal(normalized, displayName, now);
-        user.linkIdentity(IdentityProvider.GOOGLE, subject, normalized, now);
+        user.linkIdentity(provider, subject, normalized, now);
         users.save(user);
-        log.info("Usuario registrado con Google: {}", user.getId());
-        return new GoogleSignIn(toResponse(user), false);
+        log.info("Usuario registrado con {}: {}", provider, user.getId());
+        return new ExternalSignIn(toResponse(user), false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UserResponse> findByIdentity(IdentityProvider provider, String subject) {
+        return identities.findByProviderAndSubject(provider, subject).map(identity -> toResponse(identity.getUser()));
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<UserResponse> findProfile(UUID userId) {
-        return users.findById(userId).map(UserAccountService::toResponse);
+        return users.findById(userId).filter(user -> !user.isDeleted()).map(UserAccountService::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public Optional<UserResponse> changeDisplayName(UUID userId, String displayName) {
+        Optional<User> found = users.findById(userId).filter(user -> !user.isDeleted());
+        found.ifPresent(user -> user.changeDisplayName(displayName.strip(), Instant.now(clock)));
+        return found.map(UserAccountService::toResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UserResponse> findByEmail(String email) {
+        return users.findByEmail(User.normalizeEmail(email)).map(UserAccountService::toResponse);
+    }
+
+    @Override
+    @Transactional
+    public boolean resetPassword(UUID userId, String rawPassword) {
+        Optional<User> found = users.findById(userId).filter(user -> !user.isDeleted());
+        found.ifPresent(user -> {
+            Instant now = Instant.now(clock);
+            user.changePasswordHash(passwordEncoder.encode(rawPassword), now);
+            user.markEmailVerified(now);
+            log.info("Contraseña restablecida por email para el usuario {}", userId);
+        });
+        return found.isPresent();
+    }
+
+    @Override
+    @Transactional
+    public boolean markEmailVerified(UUID userId, String email) {
+        Optional<User> found = users.findById(userId)
+                .filter(user -> !user.isDeleted() && user.getEmail().equals(User.normalizeEmail(email)));
+        found.ifPresent(user -> user.markEmailVerified(Instant.now(clock)));
+        return found.isPresent();
     }
 
     private static ConflictException emailAlreadyRegistered() {
@@ -123,6 +165,7 @@ class UserAccountService implements UserAccounts {
                 .distinct()
                 .sorted()
                 .toList();
-        return new UserResponse(user.getId(), user.getEmail(), user.getDisplayName(), user.hasPassword(), providers);
+        return new UserResponse(user.getId(), user.getEmail(), user.getDisplayName(), user.isEmailVerified(),
+                user.hasPassword(), providers);
     }
 }

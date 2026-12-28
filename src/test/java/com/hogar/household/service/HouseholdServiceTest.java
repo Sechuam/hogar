@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -25,6 +26,8 @@ import com.hogar.shared.error.BusinessRuleException;
 import com.hogar.shared.error.DomainException;
 import com.hogar.shared.error.ForbiddenException;
 import com.hogar.shared.error.NotFoundException;
+import com.hogar.shared.error.UnauthorizedException;
+import com.hogar.user.service.UserDirectory;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -51,13 +54,25 @@ class HouseholdServiceTest {
     @Mock
     private MembershipRepository memberships;
 
+    @Mock
+    private UserDirectory users;
+
     private HouseholdService service;
     private final UUID userId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
         service = new HouseholdService(households, memberships, new HouseholdMembershipGuard(memberships),
-                new HouseholdPlans(FREE_LIMITS), id -> 2048L, Clock.fixed(NOW, ZoneOffset.UTC));
+                new HouseholdPlans(FREE_LIMITS), id -> 2048L, users, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    void deletedAccountCannotCreateAHousehold() {
+        doThrow(new UnauthorizedException("unauthorized", "x")).when(users).requireActive(userId);
+
+        assertThatThrownBy(() -> service.create(userId, new CreateHouseholdRequest("Piso", null, null)))
+                .isInstanceOf(UnauthorizedException.class);
+        verify(households, never()).save(any());
     }
 
     @Test
@@ -154,7 +169,7 @@ class HouseholdServiceTest {
         assertThatThrownBy(() -> service.create(userId, new CreateHouseholdRequest("Otro", null, null)))
                 .isInstanceOf(BusinessRuleException.class)
                 .extracting("code").isEqualTo("plan-household-limit");
-        verify(households).lockHouseholdCreation(userId);
+        verify(households).lockUserHouseholds(userId);
         verify(households, never()).save(any());
     }
 

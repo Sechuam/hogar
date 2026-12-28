@@ -16,6 +16,7 @@ import com.hogar.shared.error.BusinessRuleException;
 import com.hogar.shared.error.ConflictException;
 import com.hogar.shared.error.ForbiddenException;
 import com.hogar.shared.error.NotFoundException;
+import com.hogar.user.service.UserDirectory;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,12 +53,13 @@ public class InvitationService {
     private final InvitationCodeGenerator codeGenerator;
     private final InvitationProperties properties;
     private final HouseholdPlans plans;
+    private final UserDirectory users;
     private final Clock clock;
 
     InvitationService(InvitationRepository invitations, HouseholdRepository households,
                       MembershipRepository memberships, HouseholdMembershipGuard guard,
                       InvitationCodeGenerator codeGenerator, InvitationProperties properties, HouseholdPlans plans,
-                      Clock clock) {
+                      UserDirectory users, Clock clock) {
         this.invitations = invitations;
         this.households = households;
         this.memberships = memberships;
@@ -65,6 +67,7 @@ public class InvitationService {
         this.codeGenerator = codeGenerator;
         this.properties = properties;
         this.plans = plans;
+        this.users = users;
         this.clock = clock;
     }
 
@@ -120,7 +123,8 @@ public class InvitationService {
      * ya miembro (409), caducada (422), agotada (422). Ser ya miembro va antes que caducidad y
      * usos porque es la respuesta más útil para quien reabre un enlace viejo de su propio hogar.
      *
-     * <p>Bloqueos, siempre en el mismo orden (invitación → hogar): la fila de la invitación para
+     * <p>Bloqueos, siempre en el mismo orden (usuario → invitación → hogar): el consultivo del
+     * usuario para no entrar en un hogar mientras se borra la cuenta, la fila de la invitación para
      * no perder incrementos de {@code uses}, y la del hogar para serializarse con abandonos y
      * cambios de rol (ver {@link MemberService}).
      */
@@ -130,6 +134,8 @@ public class InvitationService {
         if (code.isEmpty() || code.length() > Invitation.MAX_CODE_LENGTH) {
             throw invitationNotFound();
         }
+        households.lockUserHouseholds(userId);
+        users.requireActive(userId);
         Invitation invitation = invitations.findByCodeForUpdate(code)
                 .filter(i -> !i.isRevoked())
                 .orElseThrow(InvitationService::invitationNotFound);

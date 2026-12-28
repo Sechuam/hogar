@@ -69,7 +69,7 @@ class OpenApiConfig {
             balances y los pagos sugeridos para saldarlos.
 
             ## Autenticación
-            1. `POST /api/auth/register`, `/login` o `/google` devuelven un **access token** (JWT, vida corta) \
+            1. `POST /api/auth/register`, `/login`, `/google` o `/apple` devuelven un **access token** (JWT, vida corta) \
             y un **refresh token** opaco.
             2. Envía el access token en cada petición: `Authorization: Bearer <accessToken>` (botón \
             *Authorize* de esta página).
@@ -123,7 +123,7 @@ class OpenApiConfig {
                                         + "Se envía como `Authorization: Bearer <token>`.")))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER))
                 .tags(List.of(
-                        tag(ApiDoc.TAG_AUTH, "Registro, login (email o Google), renovación y cierre de sesión. Públicos."),
+                        tag(ApiDoc.TAG_AUTH, "Registro, login (email, Google o Apple), renovación y cierre de sesión. Públicos."),
                         tag(ApiDoc.TAG_USERS, "Perfil del usuario autenticado."),
                         tag(ApiDoc.TAG_HOUSEHOLDS, "Hogares del usuario: crear, consultar y configurar (política de reparto)."),
                         tag(ApiDoc.TAG_MEMBERS, "Miembros de un hogar: roles, expulsar y abandonar."),

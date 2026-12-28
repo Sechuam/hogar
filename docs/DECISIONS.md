@@ -507,3 +507,106 @@ o la entidad de otra feature, contra las reglas de ArchUnit); un campo desnormal
 **Consecuencias:** una consulta más por página o detalle de gasto. El campo se añade al final del record,
 así que los clientes que lo ignoran no se ven afectados.
 
+
+## D-071 · Emails de cuenta con enlace de un solo uso, enviados tras el commit — Aceptada (Fase 9)
+**Contexto:** para publicar la app hace falta recuperar la contraseña y conviene verificar el email.
+La API no enviaba ningún correo.
+**Decisión:** tabla `email_tokens` (propósito `PASSWORD_RESET` o `EMAIL_VERIFICATION`, solo el SHA-256 de
+un token de 256 bits, como los refresh tokens). Pedir un enlace invalida los pendientes del mismo tipo;
+canjearlo bloquea la fila (`FOR UPDATE`) para que dos canjes simultáneos no valgan los dos. El de
+contraseña dura 1 h, da el email por verificado (se ha demostrado su posesión) y revoca todas las
+sesiones; sirve también para poner contraseña a una cuenta de Google o Apple. El de verificación dura
+48 h y solo vale si el usuario sigue teniendo ese email. `POST /api/auth/password/forgot` responde 202
+exista o no la cuenta. Verificar el email **no** es obligatorio para usar la app (D-021 ya cubre el
+pre-secuestro de cuentas al vincular Google).
+El email se publica como evento y lo envía `EmailDispatcher` **después del commit** y en otro hilo
+(cola acotada): no sale un enlace que no se guardó y la latencia del SMTP no delata si un email tiene
+cuenta. Transporte SMTP genérico (`hogar.mail.smtp.*`, cualquier proveedor); sin SMTP se escribe en el
+log, y en producción `MAIL_REQUIRE_SMTP=true` impide arrancar así.
+**Alternativas:** JWT firmados como enlace (no se pueden invalidar al pedir otro ni marcar como usados
+sin guardar estado igualmente); SDK de un proveedor concreto (ata el código a él; SMTP lo ofrecen todos);
+outbox transaccional con reintentos (más robusto, pero el usuario puede pedir el email otra vez).
+**Consecuencias:** si el proceso cae justo tras el commit, ese email se pierde y hay que pedirlo de nuevo.
+Los tokens usados o caducados se quedan en la tabla (purga pendiente, igual que los refresh tokens).
+
+## D-072 · Borrar la cuenta anonimiza al usuario y conserva las cuentas compartidas — Aceptada (Fase 9)
+**Contexto:** App Store y Google Play exigen poder borrar la cuenta desde la app, y el RGPD reconoce el
+derecho de supresión. Pero los gastos y liquidaciones de un hogar compartido son también las cuentas de
+los demás: borrarlos cambiaría lo que se deben entre sí.
+**Decisión:** `POST /api/users/me/deletion`, en una sola transacción:
+- **Se borra:** email, nombre, contraseña, identidades externas, sesiones, enlaces de email y todos los
+  ingresos del usuario. La fila de `users` queda anónima con `deleted_at`, y un `CHECK` garantiza que no
+  conserva credenciales ni email. El email queda libre para otra cuenta.
+- **Hogares sin ningún otro miembro activo** (también los que ya abandonó): se borran enteros, con los
+  ficheros de sus facturas tras el commit, porque nadie podría volver a verlos.
+- **Hogares compartidos:** sale como en un abandono y se conservan gastos, repartos y liquidaciones. Si era
+  el último OWNER, el rol pasa al miembro más antiguo: la regla `last-owner` no puede impedir el borrado.
+
+Pide la contraseña si la cuenta tiene (422, no 401, para que el cliente no intente renovar el token) y
+limita los intentos. Cada feature limpia lo suyo mediante dos puertos, `AccountDeletionParticipant` (user)
+y `HouseholdDataPurge` (household), así que las dependencias siguen el sentido de siempre. Los bloqueos van
+en orden usuario → invitaciones → hogar, igual que al aceptar una invitación.
+**Alternativas:** borrado físico en cascada (altera las cuentas de los demás); periodo de gracia con
+reactivación (más estados y retiene datos personales); `DELETE /me` con la contraseña en el cuerpo (hay
+proxies y clientes que descartan el cuerpo de un DELETE).
+**Consecuencias:** un access token ya emitido vive hasta 15 min más, pero no sirve: sin membresías todo da
+404, y crear un hogar o aceptar una invitación comprueba que la cuenta exista. Las descripciones de gastos
+y tareas y las facturas de hogares compartidos se conservan aunque su texto mencione a la persona.
+
+## D-073 · Iniciar sesión con Apple, y retirar el permiso al borrar la cuenta — Aceptada (Fase 9)
+**Contexto:** una app de iOS que ofrece Google debe ofrecer también una alternativa como la de Apple, y
+Apple pide revocar el acceso cuando el usuario borra su cuenta.
+**Decisión:** `POST /api/auth/apple` valida el ID token con las claves públicas de Apple (firma RS256, `iss`,
+`aud`, `exp`) y resuelve la cuenta igual que Google (D-021), con tres diferencias:
+- El `nonce` es obligatorio: el token lleva el SHA-256 del valor que envía el cliente, así que un ID token
+  robado no se puede reutilizar.
+- Apple puede no mandar el email al volver a entrar. Primero se busca el `sub` ya vinculado; el email
+  verificado solo hace falta para crear o vincular la cuenta (`apple-email-required`).
+- El nombre lo da el cliente (Apple solo se lo entrega la primera vez) y se usa únicamente al crear la
+  cuenta. Con "Ocultar mi correo" y sin nombre se usa "Usuario": la parte local de ese email es aleatoria.
+
+Al borrar la cuenta, el cliente manda un código de autorización recién obtenido. La API borra la cuenta y,
+ya confirmado el borrado, canjea el código y revoca el acceso. Si Apple falla se registra y la cuenta queda
+borrada igualmente: el derecho a borrarla no puede depender de un tercero.
+**Alternativas:** guardar el refresh token de Apple desde el primer login (un secreto más que cifrar y
+custodiar para usarlo una sola vez); revocar antes de borrar (si el borrado fallase, el usuario se quedaría
+con la cuenta y sin acceso).
+**Consecuencias:** sin `APPLE_TEAM_ID`, `APPLE_KEY_ID` y `APPLE_PRIVATE_KEY` el login funciona, pero no se
+revoca: en producción son necesarios. Si el cliente no manda el código, el usuario puede retirar el permiso
+en los ajustes de su cuenta de Apple. Para escribir a emails privados hay que registrar el dominio remitente
+en la cuenta de desarrollador.
+
+## D-074 · Facturas en S3 o compatible, elegido por configuración — Aceptada (Fase 9)
+**Contexto:** en una plataforma de contenedores el disco es efímero o ata el servicio a una máquina.
+**Decisión:** `S3Storage`, segunda implementación de `StorageService` con el mismo contrato que el disco
+local; `hogar.storage.type` elige (`local` en desarrollo, `s3` en producción). Los objetos son privados y se
+descargan siempre a través de la API, que comprueba la membresía. El contenido pasa por un fichero temporal:
+S3 necesita el tamaño por adelantado, y así una subida que falla o supera el máximo no crea ningún objeto.
+SDK de AWS con el cliente HTTP del JDK (sin Netty ni Apache) y sin los checksums extra que algunos
+proveedores compatibles rechazan. Se prueba por HTTP contra un S3 emulado en Testcontainers.
+**Alternativas:** URLs prefirmadas (menos tráfico por la API, pero quien tenga el enlace descarga la factura
+sin ser miembro, aunque sea unos minutos); guardar en PostgreSQL (infla la BD y sus copias).
+
+## D-075 · La IP para el rate limiting la da una cabecera configurada — Aceptada (Fase 9)
+**Contexto:** detrás del proxy de la plataforma `getRemoteAddr` es la del proxy: todos los usuarios
+compartirían cupo y unos pocos fallos de login bloquearían a todos.
+**Decisión:** `CLIENT_IP_HEADER` nombra la cabecera de confianza (en Railway `X-Real-IP`). Vacía, se usa la IP
+de la conexión. Un valor que no sea una IP se ignora, sin resolver DNS. Las IPv6 cuentan por red /64: con la
+dirección completa bastaría cambiar de dirección dentro de la propia red. Google y Apple pasan al cupo más
+amplio por IP: no hay contraseña que adivinar, y muchos móviles comparten IP con su operador.
+**Alternativas:** confiar siempre en `X-Forwarded-For` (falsificable sin un proxy que lo sobrescriba); rangos
+de proxies de confianza (la plataforma no los publica); rate limiting en Redis (necesario con varias
+instancias; hoy hay una).
+**Consecuencias:** la cabecera correcta depende de la plataforma y puede cambiar: hay que comprobarla al
+desplegar (docs/DEPLOY.md).
+
+## D-076 · Perfil `prod` que no arranca a medias — Aceptada (Fase 9)
+**Contexto:** una variable olvidada no debería descubrirse cuando un usuario pide recuperar su contraseña.
+**Decisión:** `ProductionRequirements` comprueba las variables obligatorias antes de crear ningún bean y, si
+faltan, para el arranque diciendo cuáles; la plataforma mantiene entonces la versión anterior. (No basta con
+quitar el valor por defecto en el YAML: Spring Boot deja el texto `${VARIABLE}` tal cual.) Además: esquema y host
+reales tras el proxy TLS (cabeceras `Location` y HSTS) y Swagger sin publicar salvo que se pida. Un proceso
+diario purga los tokens caducados hace más de un día; los revocados se guardan hasta caducar, porque sirven
+para detectar su reutilización. El despliegue lo hace la plataforma desde `main`, tras la CI en verde: el
+repositorio no necesita credenciales de producción.
+**Alternativas:** desplegar desde GitHub Actions (obliga a guardar un token de despliegue en GitHub).

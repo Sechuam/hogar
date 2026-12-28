@@ -1,5 +1,6 @@
 package com.hogar.invoice.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.hogar.invoice.domain.Invoice;
 import java.util.Collection;
 import java.util.List;
@@ -26,4 +27,12 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
     /** Bytes ocupados por las facturas del hogar (0 si no tiene). */
     @Query("select coalesce(sum(i.sizeBytes), 0) from Invoice i where i.householdId = :householdId")
     long sumSizeBytes(UUID householdId);
+
+    /** Claves de almacenamiento de las facturas del hogar (para borrar los ficheros al purgarlo). */
+    @Query("select i.storageKey from Invoice i where i.householdId = :householdId")
+    List<String> findStorageKeysByHouseholdId(UUID householdId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Invoice i where i.householdId = :householdId")
+    int deleteAllByHouseholdId(UUID householdId);
 }

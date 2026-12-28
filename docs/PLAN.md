@@ -184,10 +184,47 @@ Flutter (Android, iOS y web) en un repositorio aparte: [Sechuam/hogar-app](https
 - En la API: CORS opcional para orígenes exactos (D-069), necesario para la versión web.
 
 **Resultado:** probado de punta a punta contra la API en Docker; tests de widgets contra una API falsa y
-CI propio. Fuera de esta versión: login con Google, ingresos y facturas desde la app.
+CI propio. Después se añadieron ingresos, facturas, temas claro/oscuro y gráficos. Fuera de esta versión:
+login con Google y edición de gastos.
+
+---
+
+## Fase 9 — Lanzamiento: API 🟡
+**Rama:** `fase-9-lanzamiento-api`
+
+Decisiones de producto (2026-11-26): lanzamiento **gratis** (PREMIUM a mano, pagos en una versión
+posterior), Android + iOS + web, login con email, Google y Apple, hosting tipo Railway/Fly.io.
+
+- [x] **Emails transaccionales**: `EmailSender` (SMTP en producción, log en dev), envío tras el commit
+      y en segundo plano.
+- [x] **Recuperar contraseña**: `POST /api/auth/password/forgot` (siempre 202, no revela cuentas) y
+      `POST /api/auth/password/reset` (token de un solo uso, 1 h; cierra todas las sesiones).
+- [x] **Verificar email**: correo al registrarse, reenvío autenticado y `POST /api/auth/email/verify`.
+- [x] **Borrado de cuenta** (exigido por App Store y Google Play, y RGPD): `POST /api/users/me/deletion` (D-072).
+- [x] **Login con Apple** (`POST /api/auth/apple`, ID token validado con las claves de Apple, D-073).
+      Obligatorio en iOS si se ofrece Google.
+- [x] **Facturas en S3 compatible** (Railway, Cloudflare R2, AWS…) por configuración; disco local en dev (D-074).
+- [x] **Producción**: perfil `prod`, IP real tras el proxy, purga de tokens caducados y guía de despliegue
+      y copias de seguridad (D-075, D-076, `docs/DEPLOY.md`).
+- [ ] **Páginas públicas** de privacidad, términos y borrado de cuenta (necesitan nombre, dominio y contacto).
+
+## Fase 10 — Lanzamiento: app (repo `hogar-app`) 🟡
+- [x] Recuperar contraseña y verificar email con los enlaces de los correos.
+- [x] Mi cuenta y borrado de cuenta; edición de gastos.
+- [x] Editar y borrar tareas, turnos, historial de pagos, gestión de miembros e invitaciones, cambiar nombres
+      (en la API, `PATCH /api/users/me`).
+- [x] Login con Google (Android, iOS, web) y Apple (iOS): programado; falta probarlo con los identificadores reales.
+- [ ] Nombre e identificadores definitivos, iconos, pantalla de arranque, firma de release, manifiesto de
+      privacidad de iOS. Enlaces que abren la app (necesitan el dominio).
+- [ ] Builds de release (AAB, IPA, web) desde CI.
+
+## Fase 11 — Publicación ⬜ (pasos que hace el dueño de las cuentas)
+- Cuentas: Google Play Console, Apple Developer, hosting, dominio, proveedor de email, Google Cloud (OAuth).
+- Fichas de tienda, capturas, clasificación de contenido, formulario de seguridad de datos / etiquetas de privacidad.
+- Pruebas cerradas (Google Play exige 12 testers durante 14 días en cuentas personales nuevas) y TestFlight.
 
 ---
 
 ## Fuera de alcance (por ahora)
 Pagos reales (RevenueCat; hoy el plan se cambia a mano), notificaciones push, multi-moneda dentro de
-un hogar, S3 real, borrado de cuenta (RGPD).
+un hogar.

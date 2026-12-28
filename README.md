@@ -8,7 +8,7 @@ liquidaciones ("quién debe a quién"). **La app no mueve dinero real**: solo re
 
 **Estado:** fases 0–8 terminadas (setup, auth, finanzas, tareas, facturas, balances, pulido, plan
 freemium y cliente). `./mvnw verify` en verde con **687 tests unitarios + 726 de integración** contra
-PostgreSQL real. Plan y resultado de cada fase en [`docs/PLAN.md`](docs/PLAN.md); 69 decisiones
+PostgreSQL real. Plan y resultado de cada fase en [`docs/PLAN.md`](docs/PLAN.md); 76 decisiones
 registradas en [`docs/DECISIONS.md`](docs/DECISIONS.md). Cliente Flutter (Android, iOS y web) en
 [Sechuam/hogar-app](https://github.com/Sechuam/hogar-app).
 
@@ -17,7 +17,7 @@ registradas en [`docs/DECISIONS.md`](docs/DECISIONS.md). Cliente Flutter (Androi
 | Lenguaje | Java 21 (records, `switch` expressions, pattern matching de `instanceof`) |
 | Framework | Spring Boot 3.5: Web, Data JPA, Security + OAuth2 Resource Server, Validation, Actuator |
 | Datos | PostgreSQL 17, migraciones Flyway (`ddl-auto=validate`) |
-| Auth | JWT propio HS256 (Nimbus) + refresh token opaco rotatorio; login con Google (ID token + JWKS) |
+| Auth | JWT propio HS256 (Nimbus) + refresh token opaco rotatorio; login con Google y Apple (ID token + JWKS) |
 | Docs API | springdoc-openapi (Swagger UI) |
 | Tests | JUnit 5, AssertJ, Mockito, Testcontainers, ArchUnit, JaCoCo |
 | Infra | Docker (multi-stage, JRE, usuario no root), Docker Compose, GitHub Actions |
@@ -77,6 +77,8 @@ Todas en [`.env.example`](.env.example); `.env` no se versiona. Ningún secreto 
 | `SPRING_PROFILES_ACTIVE` | Perfil en local: `dev` = logs legibles |
 | `DOCKER_SPRING_PROFILES` | Perfil dentro de Compose (`docker` por defecto): logs JSON ECS |
 | `GOOGLE_CLIENT_IDS` | Client IDs de Google aceptados como `aud` (vacío = login con Google desactivado en la práctica) |
+| `APPLE_CLIENT_IDS` | Bundle ID de iOS y Services ID de web/Android aceptados como `aud` (vacío = login con Apple desactivado) |
+| `APPLE_TEAM_ID` · `APPLE_KEY_ID` · `APPLE_PRIVATE_KEY` | Clave de "Sign in with Apple" para retirar el permiso al borrar la cuenta (los tres o ninguno) |
 | `STORAGE_DIR` | Directorio de las facturas (en Compose, volumen `invoices`) |
 | `CORS_ALLOWED_ORIGINS` | Orígenes de navegador permitidos, separados por comas (vacío = sin CORS; p. ej. `http://localhost:5000` para el cliente Flutter web) |
 
@@ -165,7 +167,7 @@ erDiagram
         uuid id PK
         varchar email UK "minúsculas (CHECK)"
         varchar display_name
-        varchar password_hash "NULL si solo Google"
+        varchar password_hash "NULL si solo Google o Apple"
         boolean email_verified
         bigint version
     }
@@ -305,7 +307,7 @@ cada `code` de error) en **Swagger UI**; los contratos de cada fase están en [`
 
 | Área | Endpoints principales | Contrato |
 |---|---|---|
-| Autenticación | `POST /api/auth/register` · `login` · `google` · `refresh` · `logout`; `GET /api/users/me` | [Fase 1](docs/api/fase-1-contratos.md) |
+| Autenticación | `POST /api/auth/register` · `login` · `google` · `apple` · `refresh` · `logout`; `GET · PATCH /api/users/me` | [Fase 1](docs/api/fase-1-contratos.md) |
 | Hogares y miembros | `POST/GET /api/households`, `GET/PATCH /api/households/{id}`, `GET …/plan`, `GET …/members`, `PATCH/DELETE …/members/{userId}`, `POST …/leave` | [Fase 1](docs/api/fase-1-contratos.md) |
 | Invitaciones | `POST/GET …/invitations`, `GET/DELETE …/invitations/{invitationId}`, `POST /api/invitations/{code}/accept` | [Fase 1](docs/api/fase-1-contratos.md) |
 | Ingresos | `POST/GET …/incomes`, `GET/PUT/DELETE …/incomes/{incomeId}`, `GET …/incomes/summary?month=` | [Fase 2](docs/api/fase-2-contratos.md) |
@@ -435,7 +437,9 @@ informe de cobertura como artefacto, informes de Surefire/Failsafe si falla y bu
 - Google: ID token verificado contra el JWKS de Google (`iss`, `aud`, `exp`, `email_verified`); vincular
   Google a una cuenta no verificada elimina su contraseña para evitar *account pre-hijacking*
   ([D-021](docs/DECISIONS.md#d-021--vincular-google-a-una-cuenta-no-verificada-elimina-su-contraseña--aceptada-fase-1)).
-- Rate limiting (Bucket4j) en registro, login y Google por IP + email y por IP → 429 con `Retry-After`
+- Apple: igual que Google y además `nonce` obligatorio; al borrar la cuenta se revoca el acceso en Apple
+  ([D-073](docs/DECISIONS.md)).
+- Rate limiting (Bucket4j) en registro, login, Google y Apple por IP + email y por IP → 429 con `Retry-After`
   ([D-023](docs/DECISIONS.md#d-023--rate-limiting-en-memoria-con-bucket4j--aceptada-fase-1)).
 - Autorización por hogar con `MembershipGuard`, 404 ante recursos ajenos y permisos finos (pagador,
   creador u OWNER) en cada operación de escritura.
@@ -462,7 +466,6 @@ Siguientes pasos:
 
 - **Pagos** con RevenueCat o Stripe que cambien el `plan` (las cuotas FREE ya existen).
 - **Zona horaria por hogar** para tareas y vencimientos.
-- **S3** como `StorageService` (la interfaz ya existe) con subida directa y enlace posterior.
 - **Borrado de cuenta (RGPD)**: anonimizar al usuario conservando el histórico de gastos del hogar.
 - Verificación de email y migración a Spring Boot 4.
 

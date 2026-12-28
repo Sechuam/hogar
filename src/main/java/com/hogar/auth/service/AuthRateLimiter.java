@@ -10,6 +10,7 @@ import io.github.bucket4j.ConsumptionProbe;
 import io.github.bucket4j.TimeMeter;
 import java.time.Clock;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -17,7 +18,8 @@ import org.springframework.stereotype.Service;
 /**
  * Rate limiting en memoria (Bucket4j) de los endpoints de autenticación, por clave:
  * IP remota + email normalizado en registro/login (y además un cupo mayor solo por IP, para que
- * rotar emails desde una misma IP no esquive el límite), solo IP en Google.
+ * rotar emails desde una misma IP no esquive el límite). Google y Apple solo tienen el cupo por IP: no hay
+ * contraseña que adivinar, y muchos usuarios de datos móviles comparten IP con su operador.
  *
  * <p>Los buckets viven en una caché Caffeine acotada ({@code maximumSize}) que expulsa los que
  * llevan un {@code refillPeriod} sin usarse: para entonces ya estarían llenos, así que olvidarlos
@@ -62,7 +64,32 @@ public class AuthRateLimiter {
     }
 
     public void checkGoogle(String remoteIp) {
-        consume("google|" + remoteIp, props.capacity());
+        consume("google|" + remoteIp, props.ipCapacity());
+    }
+
+    public void checkApple(String remoteIp) {
+        consume("apple|" + remoteIp, props.ipCapacity());
+    }
+
+    /** Pedir el email de recuperación: frena el envío masivo de correos a un mismo buzón. */
+    public void checkPasswordForgot(String remoteIp, String email) {
+        consume("forgot-ip|" + remoteIp, props.ipCapacity());
+        consume("forgot|" + normalize(email), props.capacity());
+    }
+
+    /** Canjear un enlace de email (contraseña o verificación). */
+    public void checkEmailTokenRedeem(String remoteIp) {
+        consume("email-token|" + remoteIp, props.ipCapacity());
+    }
+
+    /** Reenviar el email de verificación (usuario autenticado). */
+    public void checkVerificationResend(UUID userId) {
+        consume("verify-resend|" + userId, props.capacity());
+    }
+
+    /** Borrar la cuenta pide la contraseña: sin límite, un token robado serviría para adivinarla. */
+    public void checkAccountDeletion(UUID userId) {
+        consume("delete-account|" + userId, props.capacity());
     }
 
     private void consume(String key, int capacity) {

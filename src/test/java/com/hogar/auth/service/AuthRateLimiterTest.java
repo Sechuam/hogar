@@ -41,6 +41,41 @@ class AuthRateLimiterTest {
     }
 
     @Test
+    void appleIsLimitedPerIpAndApartFromGoogle() {
+        for (int i = 0; i < 8; i++) {
+            limiter.checkApple("10.0.0.3");
+        }
+        assertThatThrownBy(() -> limiter.checkApple("10.0.0.3")).isInstanceOf(TooManyRequestsException.class);
+        assertThatCode(() -> limiter.checkGoogle("10.0.0.3")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void accountEmailEndpointsHaveTheirOwnLimits() {
+        for (int i = 0; i < 5; i++) {
+            limiter.checkPasswordForgot("10.0.0." + i, "ana@example.com");
+        }
+        // Por email, venga de la IP que venga: nadie puede inundar un buzón con correos de recuperación.
+        assertThatThrownBy(() -> limiter.checkPasswordForgot("10.0.0.99", "ANA@example.com"))
+                .isInstanceOf(TooManyRequestsException.class);
+
+        java.util.UUID user = java.util.UUID.randomUUID();
+        for (int i = 0; i < 5; i++) {
+            limiter.checkVerificationResend(user);
+        }
+        assertThatThrownBy(() -> limiter.checkVerificationResend(user)).isInstanceOf(TooManyRequestsException.class);
+
+        for (int i = 0; i < 5; i++) {
+            limiter.checkAccountDeletion(user);
+        }
+        assertThatThrownBy(() -> limiter.checkAccountDeletion(user)).isInstanceOf(TooManyRequestsException.class);
+
+        for (int i = 0; i < 8; i++) {
+            limiter.checkEmailTokenRedeem("10.0.0.7");
+        }
+        assertThatThrownBy(() -> limiter.checkEmailTokenRedeem("10.0.0.7")).isInstanceOf(TooManyRequestsException.class);
+    }
+
+    @Test
     void keysAreIndependentPerIpEmailAndEndpoint() {
         for (int i = 0; i < 5; i++) {
             limiter.checkLogin("10.0.0.1", "ana@example.com");
@@ -69,7 +104,7 @@ class AuthRateLimiterTest {
 
     @Test
     void googleIsLimitedByIpOnly() {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 8; i++) {
             limiter.checkGoogle("10.0.0.1");
         }
 
