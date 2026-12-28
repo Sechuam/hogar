@@ -208,11 +208,13 @@ posterior), Android + iOS + web, login con email, Google y Apple, hosting tipo R
       y copias de seguridad (D-075, D-076, `docs/DEPLOY.md`).
 - [ ] **Páginas públicas** de privacidad, términos y borrado de cuenta (necesitan nombre, dominio y contacto).
 
-## Fase 10 — Lanzamiento: app (repo `hogar-app`) ⬜
-- Login con Google y Apple; recuperar contraseña y verificar email (enlaces que abren la app).
-- Borrado de cuenta en Ajustes; edición de gastos.
-- Identificadores de app, iconos, pantalla de arranque, firma de release, manifiesto de privacidad de iOS.
-- Builds de release (AAB, IPA, web) desde CI.
+## Fase 10 — Lanzamiento: app (repo `hogar-app`) 🟡
+- [x] Recuperar contraseña y verificar email con los enlaces de los correos.
+- [x] Mi cuenta y borrado de cuenta; edición de gastos.
+- [x] Login con Google (Android, iOS, web) y Apple (iOS): programado; falta probarlo con los identificadores reales.
+- [ ] Nombre e identificadores definitivos, iconos, pantalla de arranque, firma de release, manifiesto de
+      privacidad de iOS. Enlaces que abren la app (necesitan el dominio).
+- [ ] Builds de release (AAB, IPA, web) desde CI.
 
 ## Fase 11 — Publicación ⬜ (pasos que hace el dueño de las cuentas)
 - Cuentas: Google Play Console, Apple Developer, hosting, dominio, proveedor de email, Google Cloud (OAuth).
