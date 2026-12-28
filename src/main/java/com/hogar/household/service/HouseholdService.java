@@ -13,6 +13,7 @@ import com.hogar.household.repository.ActiveMemberCount;
 import com.hogar.household.repository.HouseholdRepository;
 import com.hogar.household.repository.MembershipRepository;
 import com.hogar.shared.error.BusinessRuleException;
+import com.hogar.user.service.UserDirectory;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,16 +34,18 @@ public class HouseholdService {
     private final HouseholdMembershipGuard guard;
     private final HouseholdPlans plans;
     private final HouseholdStorageUsage storageUsage;
+    private final UserDirectory users;
     private final Clock clock;
 
     HouseholdService(HouseholdRepository households, MembershipRepository memberships,
                      HouseholdMembershipGuard guard, HouseholdPlans plans, HouseholdStorageUsage storageUsage,
-                     Clock clock) {
+                     UserDirectory users, Clock clock) {
         this.households = households;
         this.memberships = memberships;
         this.guard = guard;
         this.plans = plans;
         this.storageUsage = storageUsage;
+        this.users = users;
         this.clock = clock;
     }
 
@@ -54,7 +57,8 @@ public class HouseholdService {
      */
     @Transactional
     public HouseholdResponse create(UUID userId, CreateHouseholdRequest request) {
-        households.lockHouseholdCreation(userId);
+        households.lockUserHouseholds(userId);
+        users.requireActive(userId);
         PlanLimits free = plans.limits(HouseholdPlan.FREE);
         if (!free.allowsAnotherOwnedHousehold(households.countFreeOwnedBy(userId))) {
             throw new BusinessRuleException(HouseholdPlans.PLAN_HOUSEHOLD_LIMIT,

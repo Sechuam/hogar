@@ -1,5 +1,6 @@
 package com.hogar.settlement.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.hogar.settlement.domain.Settlement;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Predicate;
@@ -82,4 +83,8 @@ public interface SettlementRepository
                 : Pageable.unpaged(SEARCH_ORDER);
         return findAll(spec, ordered);
     }
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Settlement s where s.householdId = :householdId")
+    int deleteAllByHouseholdId(UUID householdId);
 }

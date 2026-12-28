@@ -1,5 +1,6 @@
 package com.hogar.household.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.hogar.household.domain.Invitation;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
@@ -32,4 +33,13 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     @Query("select i from Invitation i where i.householdId = :householdId"
             + " and (i.revokedAt is not null or i.expiresAt <= :now) order by i.createdAt desc, i.id desc")
     List<Invitation> findInactive(UUID householdId, Instant now, Limit limit);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Invitation i where i.householdId = :householdId")
+    int deleteAllByHouseholdId(UUID householdId);
+
+    /** Bloquea las invitaciones del hogar (mismo orden que al aceptar: invitación → hogar). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Invitation i where i.householdId = :householdId order by i.id")
+    List<Invitation> lockAllByHouseholdId(UUID householdId);
 }

@@ -24,6 +24,7 @@ import com.hogar.household.repository.MembershipRepository;
 import com.hogar.shared.error.DomainException;
 import com.hogar.shared.error.ForbiddenException;
 import com.hogar.shared.error.NotFoundException;
+import com.hogar.user.service.UserDirectory;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -56,6 +57,9 @@ class InvitationServiceTest {
     @Mock
     private InvitationCodeGenerator codeGenerator;
 
+    @Mock
+    private UserDirectory users;
+
     private InvitationService service;
     private Household household;
     private UUID householdId;
@@ -66,7 +70,8 @@ class InvitationServiceTest {
     void setUp() {
         service = new InvitationService(invitations, households, memberships,
                 new HouseholdMembershipGuard(memberships), codeGenerator,
-                new InvitationProperties(Duration.ofDays(7), Duration.ofDays(30)), PLANS, Clock.fixed(NOW, ZoneOffset.UTC));
+                new InvitationProperties(Duration.ofDays(7), Duration.ofDays(30)), PLANS, users,
+                Clock.fixed(NOW, ZoneOffset.UTC));
         household = Household.create("Piso", null, null, NOW.minusSeconds(3600));
         householdId = household.getId();
         lenient().when(invitations.save(any(Invitation.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -157,7 +162,8 @@ class InvitationServiceTest {
     void defaultTtlIsAlsoCappedAtMax() {
         InvitationService capped = new InvitationService(invitations, households, memberships,
                 new HouseholdMembershipGuard(memberships), codeGenerator,
-                new InvitationProperties(Duration.ofDays(60), Duration.ofDays(30)), PLANS, Clock.fixed(NOW, ZoneOffset.UTC));
+                new InvitationProperties(Duration.ofDays(60), Duration.ofDays(30)), PLANS, users,
+                Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(capped.ttl(null)).isEqualTo(Duration.ofDays(30));
     }

@@ -204,6 +204,18 @@ class UserAccountServiceTest {
     }
 
     @Test
+    void deletedAccountsHaveNoProfileNorCredentials() {
+        User user = passwordUser("ana@example.com");
+        user.anonymize(NOW);
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+
+        assertThat(service.findProfile(user.getId())).isEmpty();
+        assertThat(service.resetPassword(user.getId(), "nueva-contraseña")).isFalse();
+        assertThat(service.markEmailVerified(user.getId(), user.getEmail())).isFalse();
+        assertThat(user.hasPassword()).isFalse();
+    }
+
+    @Test
     void findByEmailNormalizes() {
         User user = passwordUser("ana@example.com");
         when(users.findByEmail("ana@example.com")).thenReturn(Optional.of(user));

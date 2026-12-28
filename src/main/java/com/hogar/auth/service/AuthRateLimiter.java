@@ -82,6 +82,11 @@ public class AuthRateLimiter {
         consume("verify-resend|" + userId, props.capacity());
     }
 
+    /** Borrar la cuenta pide la contraseña: sin límite, un token robado serviría para adivinarla. */
+    public void checkAccountDeletion(UUID userId) {
+        consume("delete-account|" + userId, props.capacity());
+    }
+
     private void consume(String key, int capacity) {
         ConsumptionProbe probe = buckets.get(key, k -> newBucket(capacity)).tryConsumeAndReturnRemaining(1);
         if (!probe.isConsumed()) {

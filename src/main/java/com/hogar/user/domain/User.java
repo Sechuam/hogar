@@ -28,6 +28,9 @@ import java.util.UUID;
 @Table(name = "users")
 public class User {
 
+    /** Nombre con el que los demás miembros ven a quien borró su cuenta. */
+    public static final String DELETED_DISPLAY_NAME = "Usuario eliminado";
+
     @Id
     private UUID id;
 
@@ -48,6 +51,10 @@ public class User {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /** Fecha de borrado de la cuenta; la fila se conserva anonimizada porque otros datos la referencian. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     /** {@code null} hasta el primer persist: Spring Data lo usa para distinguir alta de edición. */
     @Version
@@ -124,6 +131,29 @@ public class User {
         }
     }
 
+    /**
+     * Borra la cuenta: quita todos los datos personales (email, nombre, contraseña e identidades
+     * externas) y deja una fila anónima a la que siguen apuntando los gastos compartidos (D-072).
+     * El email queda libre para otra cuenta. El identificador del email sustituto es aleatorio, no el
+     * del usuario, para que nadie que conozca su ID pueda ocuparlo antes. Idempotente.
+     */
+    public void anonymize(Instant now) {
+        if (deletedAt != null) {
+            return;
+        }
+        email = "deleted-" + UUID.randomUUID() + "@deleted.invalid";
+        displayName = DELETED_DISPLAY_NAME;
+        passwordHash = null;
+        emailVerified = false;
+        identities.clear();
+        deletedAt = Objects.requireNonNull(now, "now");
+        touch(now);
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
     public boolean hasPassword() {
         return passwordHash != null;
     }
@@ -165,6 +195,10 @@ public class User {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
     }
 
     public Long getVersion() {

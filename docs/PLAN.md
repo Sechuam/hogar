@@ -184,7 +184,8 @@ Flutter (Android, iOS y web) en un repositorio aparte: [Sechuam/hogar-app](https
 - En la API: CORS opcional para orígenes exactos (D-069), necesario para la versión web.
 
 **Resultado:** probado de punta a punta contra la API en Docker; tests de widgets contra una API falsa y
-CI propio. Fuera de esta versión: login con Google, ingresos y facturas desde la app.
+CI propio. Después se añadieron ingresos, facturas, temas claro/oscuro y gráficos. Fuera de esta versión:
+login con Google y edición de gastos.
 
 ---
 
@@ -199,7 +200,7 @@ posterior), Android + iOS + web, login con email, Google y Apple, hosting tipo R
 - [x] **Recuperar contraseña**: `POST /api/auth/password/forgot` (siempre 202, no revela cuentas) y
       `POST /api/auth/password/reset` (token de un solo uso, 1 h; cierra todas las sesiones).
 - [x] **Verificar email**: correo al registrarse, reenvío autenticado y `POST /api/auth/email/verify`.
-- [ ] **Borrado de cuenta** (exigido por App Store y Google Play, y RGPD): `DELETE /api/users/me`.
+- [x] **Borrado de cuenta** (exigido por App Store y Google Play, y RGPD): `POST /api/users/me/deletion` (D-072).
 - [ ] **Login con Apple** (`POST /api/auth/apple`, ID token validado con las claves de Apple).
       Obligatorio en iOS si se ofrece Google.
 - [ ] **Facturas en S3 compatible** (Cloudflare R2, Tigris, AWS…) por configuración; disco local en dev.
@@ -208,7 +209,7 @@ posterior), Android + iOS + web, login con email, Google y Apple, hosting tipo R
 
 ## Fase 10 — Lanzamiento: app (repo `hogar-app`) ⬜
 - Login con Google y Apple; recuperar contraseña y verificar email (enlaces que abren la app).
-- Ingresos y facturas desde la app; borrado de cuenta en Ajustes.
+- Borrado de cuenta en Ajustes; edición de gastos.
 - Identificadores de app, iconos, pantalla de arranque, firma de release, manifiesto de privacidad de iOS.
 - Builds de release (AAB, IPA, web) desde CI.
 
@@ -221,4 +222,4 @@ posterior), Android + iOS + web, login con email, Google y Apple, hosting tipo R
 
 ## Fuera de alcance (por ahora)
 Pagos reales (RevenueCat; hoy el plan se cambia a mano), notificaciones push, multi-moneda dentro de
-un hogar, S3 real, borrado de cuenta (RGPD).
+un hogar.

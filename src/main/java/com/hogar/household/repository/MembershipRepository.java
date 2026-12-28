@@ -1,5 +1,6 @@
 package com.hogar.household.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.hogar.household.domain.Membership;
 import java.time.Instant;
 import java.util.Collection;
@@ -50,4 +51,12 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
     @Query("select count(m) from Membership m where m.householdId = :householdId and m.leftAt is null"
             + " and m.role = com.hogar.household.domain.HouseholdRole.OWNER")
     long countActiveOwners(UUID householdId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Membership m where m.householdId = :householdId")
+    int deleteAllByHouseholdId(UUID householdId);
+
+    /** Hogares con alguna membresía del usuario, activa o pasada, en orden estable (evita interbloqueos). */
+    @Query("select distinct m.householdId from Membership m where m.userId = :userId order by m.householdId")
+    List<UUID> findHouseholdIdsByUserId(UUID userId);
 }

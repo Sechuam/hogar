@@ -1,5 +1,6 @@
 package com.hogar.user.service;
 
+import com.hogar.shared.error.UnauthorizedException;
 import com.hogar.user.domain.User;
 import com.hogar.user.dto.UserSummary;
 import com.hogar.user.repository.UserRepository;
@@ -29,6 +30,14 @@ class UserDirectoryService implements UserDirectory {
         return users.findAllById(userIds).stream()
                 .map(UserDirectoryService::toSummary)
                 .collect(Collectors.toUnmodifiableMap(UserSummary::id, Function.identity()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void requireActive(UUID userId) {
+        if (!users.existsByIdAndDeletedAtIsNull(userId)) {
+            throw new UnauthorizedException("unauthorized", "Se requiere autenticación.");
+        }
     }
 
     private static UserSummary toSummary(User user) {

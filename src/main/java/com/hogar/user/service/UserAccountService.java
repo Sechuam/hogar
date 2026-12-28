@@ -109,7 +109,7 @@ class UserAccountService implements UserAccounts {
     @Override
     @Transactional(readOnly = true)
     public Optional<UserResponse> findProfile(UUID userId) {
-        return users.findById(userId).map(UserAccountService::toResponse);
+        return users.findById(userId).filter(user -> !user.isDeleted()).map(UserAccountService::toResponse);
     }
 
     @Override
@@ -121,7 +121,7 @@ class UserAccountService implements UserAccounts {
     @Override
     @Transactional
     public boolean resetPassword(UUID userId, String rawPassword) {
-        Optional<User> found = users.findById(userId);
+        Optional<User> found = users.findById(userId).filter(user -> !user.isDeleted());
         found.ifPresent(user -> {
             Instant now = Instant.now(clock);
             user.changePasswordHash(passwordEncoder.encode(rawPassword), now);
@@ -134,7 +134,8 @@ class UserAccountService implements UserAccounts {
     @Override
     @Transactional
     public boolean markEmailVerified(UUID userId, String email) {
-        Optional<User> found = users.findById(userId).filter(user -> user.getEmail().equals(User.normalizeEmail(email)));
+        Optional<User> found = users.findById(userId)
+                .filter(user -> !user.isDeleted() && user.getEmail().equals(User.normalizeEmail(email)));
         found.ifPresent(user -> user.markEmailVerified(Instant.now(clock)));
         return found.isPresent();
     }

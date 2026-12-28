@@ -33,7 +33,7 @@ public interface UserAccounts {
      */
     GoogleSignIn signInWithGoogle(String subject, String email, String displayName);
 
-    /** Perfil del usuario, si existe. */
+    /** Perfil del usuario, si existe y no ha borrado su cuenta. */
     Optional<UserResponse> findProfile(UUID userId);
 
     /** Perfil del usuario con ese email (sin distinguir mayúsculas), si existe. */

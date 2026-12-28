@@ -1,5 +1,6 @@
 package com.hogar.task.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.hogar.task.domain.Task;
 import com.hogar.task.domain.TaskStatus;
 import jakarta.persistence.LockModeType;
@@ -98,4 +99,9 @@ public interface TaskRepository extends JpaRepository<Task, UUID>, JpaSpecificat
                 cb.asc(root.get("createdAt")),
                 cb.asc(root.get("id")));
     }
+
+    /** Borra las tareas del hogar; rotación y compleciones caen por {@code ON DELETE CASCADE}. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "delete from tasks where household_id = :householdId", nativeQuery = true)
+    int deleteAllByHouseholdId(UUID householdId);
 }

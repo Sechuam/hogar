@@ -1,5 +1,6 @@
 package com.hogar.income.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import com.hogar.income.domain.Income;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
@@ -97,4 +98,13 @@ public interface IncomeRepository extends JpaRepository<Income, UUID>, JpaSpecif
                         cb.greaterThanOrEqualTo(root.<LocalDate>get("endDate"), monthStart)));
         return cb.or(oneOff, recurring);
     }
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Income i where i.householdId = :householdId")
+    int deleteAllByHouseholdId(UUID householdId);
+
+    /** Ingresos de un usuario en todos sus hogares (al borrar su cuenta: son datos personales). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Income i where i.userId = :userId")
+    int deleteAllByUserId(UUID userId);
 }

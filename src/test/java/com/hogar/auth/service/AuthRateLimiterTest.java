@@ -55,6 +55,11 @@ class AuthRateLimiterTest {
         }
         assertThatThrownBy(() -> limiter.checkVerificationResend(user)).isInstanceOf(TooManyRequestsException.class);
 
+        for (int i = 0; i < 5; i++) {
+            limiter.checkAccountDeletion(user);
+        }
+        assertThatThrownBy(() -> limiter.checkAccountDeletion(user)).isInstanceOf(TooManyRequestsException.class);
+
         for (int i = 0; i < 8; i++) {
             limiter.checkEmailTokenRedeem("10.0.0.7");
         }

@@ -11,4 +11,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    /** Si la cuenta existe y no está borrada. */
+    boolean existsByIdAndDeletedAtIsNull(UUID id);
 }

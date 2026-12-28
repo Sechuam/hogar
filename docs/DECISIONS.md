@@ -528,3 +528,27 @@ sin guardar estado igualmente); SDK de un proveedor concreto (ata el código a �
 outbox transaccional con reintentos (más robusto, pero el usuario puede pedir el email otra vez).
 **Consecuencias:** si el proceso cae justo tras el commit, ese email se pierde y hay que pedirlo de nuevo.
 Los tokens usados o caducados se quedan en la tabla (purga pendiente, igual que los refresh tokens).
+
+## D-072 · Borrar la cuenta anonimiza al usuario y conserva las cuentas compartidas — Aceptada (Fase 9)
+**Contexto:** App Store y Google Play exigen poder borrar la cuenta desde la app, y el RGPD reconoce el
+derecho de supresión. Pero los gastos y liquidaciones de un hogar compartido son también las cuentas de
+los demás: borrarlos cambiaría lo que se deben entre sí.
+**Decisión:** `POST /api/users/me/deletion`, en una sola transacción:
+- **Se borra:** email, nombre, contraseña, identidades externas, sesiones, enlaces de email y todos los
+  ingresos del usuario. La fila de `users` queda anónima con `deleted_at`, y un `CHECK` garantiza que no
+  conserva credenciales ni email. El email queda libre para otra cuenta.
+- **Hogares sin ningún otro miembro activo** (también los que ya abandonó): se borran enteros, con los
+  ficheros de sus facturas tras el commit, porque nadie podría volver a verlos.
+- **Hogares compartidos:** sale como en un abandono y se conservan gastos, repartos y liquidaciones. Si era
+  el último OWNER, el rol pasa al miembro más antiguo: la regla `last-owner` no puede impedir el borrado.
+
+Pide la contraseña si la cuenta tiene (422, no 401, para que el cliente no intente renovar el token) y
+limita los intentos. Cada feature limpia lo suyo mediante dos puertos, `AccountDeletionParticipant` (user)
+y `HouseholdDataPurge` (household), así que las dependencias siguen el sentido de siempre. Los bloqueos van
+en orden usuario → invitaciones → hogar, igual que al aceptar una invitación.
+**Alternativas:** borrado físico en cascada (altera las cuentas de los demás); periodo de gracia con
+reactivación (más estados y retiene datos personales); `DELETE /me` con la contraseña en el cuerpo (hay
+proxies y clientes que descartan el cuerpo de un DELETE).
+**Consecuencias:** un access token ya emitido vive hasta 15 min más, pero no sirve: sin membresías todo da
+404, y crear un hogar o aceptar una invitación comprueba que la cuenta exista. Las descripciones de gastos
+y tareas y las facturas de hogares compartidos se conservan aunque su texto mencione a la persona.
